@@ -25,6 +25,11 @@ from engine import metrics as m  # noqa: E402
 from engine import risk  # noqa: E402
 from engine import technical as T  # noqa: E402
 
+if not hasattr(data, "us_market_daily"):  # a long-running server may hold an engine imported before this page existed
+    import importlib
+
+    data = importlib.reload(data)
+
 st.set_page_config(page_title="Rules & risk · Strategy Lab · DIS", page_icon="📏", layout="wide")
 
 ASSETS = {
