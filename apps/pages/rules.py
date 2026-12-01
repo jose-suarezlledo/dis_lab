@@ -25,10 +25,21 @@ from engine import metrics as m  # noqa: E402
 from engine import risk  # noqa: E402
 from engine import technical as T  # noqa: E402
 
-if not hasattr(data, "us_market_daily"):  # a long-running server may hold an engine imported before this page existed
-    import importlib
 
-    data = importlib.reload(data)
+def _fresh(mod):
+    """Re-import an engine module when its file changed since it was imported. A long-running Streamlit Cloud server keeps
+    modules in memory across git pushes, so without this a fix to the engine would not reach this page until a reboot."""
+    import importlib
+    import os
+
+    mtime = os.path.getmtime(mod.__file__)
+    if getattr(mod, "_dis_mtime", None) != mtime:
+        mod = importlib.reload(mod)
+        mod._dis_mtime = mtime
+    return mod
+
+
+data, T, risk = _fresh(data), _fresh(T), _fresh(risk)
 
 st.set_page_config(page_title="Rules & risk · Strategy Lab · DIS", page_icon="📏", layout="wide")
 
