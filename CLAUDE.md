@@ -78,6 +78,12 @@ Goal: the apps stay online and current for this and future cohorts, while class 
 - Session folders were renamed on 26 Nov 2026: `Sessions/4_Tactical_Asset_Allocation`, `Sessions/5_Market_Regimes_Macro_Cycles`.
 
 ## Next steps
-1. **Deploy the Strategy Lab** (instructor: share.streamlit.io → New app → repo `jose-suarezlledo/dis_lab`, branch `main`, main file `apps/strategy_lab.py`, app URL `dislab-strategy-lab`) and the Robo-Advisor Lab if still pending (`apps/robo_simulator.py`, `dislab-robo-lab`). Open the apps ~15 min before class (free apps sleep).
-2. S5 (regimes): `engine/regimes.py`, FRED/ALFRED data, the Regime page; then the Paper-track page (registry from the Forms export).
+*(Updated 1 Dec 2026.)* Done: the Strategy Lab is deployed at `dislab-strategy-lab.streamlit.app`, with the Regimes page at `/regimes`; S5's `engine/regimes.py` and data are in place. Open the apps about 15 minutes before class (free apps sleep). The Robo-Advisor Lab (`apps/robo_simulator.py`, `dislab-robo-lab`) deploys the same way if it is still pending.
+1. **Paper-track page** (postponed by the instructor on 26 Nov): registry from the Forms export, pair labels anonymized (no names in this public repo); each rule replayed monthly from its registration date.
+2. **Depersonalize the student-facing labels, once the instructor approves:**
+   - the Strategy Lab trap preset "The 2025 assignment: Top-1 of 8, same-month signal, no costs";
+   - the "2025 spreadsheet" labels in `apps/pages/regimes.py` (around lines 213, 246, 374).
+
+   Optional: relabel "Dual momentum (general form)"; add a per-year returns chart.
 3. PSR/DSR and walk-forward for S7 on top of `robustness.py`; extend the analyzer for S8 (PCA/contribution) rather than writing new apps.
+4. Next work package agreed: the agentic-finance session (replaces or extends S10). Its plan is in the S4/S5 conversation of 25 Nov 2026; the agent runs the monitor and the rule each month, with the student approving each step.
