@@ -148,7 +148,7 @@ def _month_end_mask(index: pd.DatetimeIndex) -> np.ndarray:
     unless the month has ended, which we cannot know: the last row is treated as a month-end
     only if the next calendar day is in a new month)."""
     s = pd.Series(index.to_period("M"), index=index)
-    last = s.ne(s.shift(-1)).to_numpy()
+    last = np.array(s.ne(s.shift(-1)), dtype=bool)  # a writable copy (pandas 3 returns read-only views)
     if len(index):
         nxt = index[-1] + pd.Timedelta(days=1)
         last[-1] = nxt.month != index[-1].month
