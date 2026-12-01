@@ -158,7 +158,7 @@ def test_class_snapshot_is_frozen_and_latest_is_not_older():
     # No bad ticks slipped into the latest refresh (the scan the refresh job runs)
     uni = data.load_universe()
     px = data.load_prices([t for t in data.cached_tickers() if t in uni.index])
-    bad = data.suspicious_moves(px, asset_class=uni["asset_class"].to_dict(), after={"BTC-USD": "2020-03-13"})
+    bad = data.suspicious_moves(px, asset_class=uni["asset_class"].to_dict(), after={"BTC-USD": "2020-03-13", "AAPL": "2001-01-01"})  # AAPL 29 Sep 2000 -52% and 6 Aug 1997 +33% are real
     assert bad.empty, bad
 
 

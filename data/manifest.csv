@@ -1,4 +1,5 @@
 kind,id,source,first_date,last_date,rows,downloaded
+factors,french_us_daily,"Kenneth French data library (monthly, US)",1926-07-01,2026-09-30,26338,2026-12-01
 factors,french_us_monthly,"Kenneth French data library (monthly, US)",1926-07-31,2026-09-30,1203,2026-11-13
 fred,ALFRED_INDPRO_first,FRED fredgraph.csv (latest vintage),1927-01-01,2026-10-01,1198,2026-11-26
 fred,ALFRED_PAYEMS_first,FRED fredgraph.csv (latest vintage),1955-05-01,2026-10-01,858,2026-11-26
@@ -21,6 +22,7 @@ fred,TB3MS,FRED fredgraph.csv (latest vintage),1934-01-01,2026-10-01,1114,2026-1
 fred,UNRATE,FRED fredgraph.csv (latest vintage),1948-01-01,2026-10-01,945,2026-11-26
 fred,USREC,FRED fredgraph.csv (latest vintage),1854-12-01,2026-10-01,2063,2026-11-26
 price,4GLD.DE,yfinance (auto_adjust=True),2009-11-13,2026-11-12,4314,2026-11-13
+price,AAPL,yfinance (auto_adjust=True),1980-12-12,2026-11-30,11584,2026-12-01
 price,ACWI,yfinance (auto_adjust=True),2008-03-28,2026-11-12,4688,2026-11-13
 price,AGG,yfinance (auto_adjust=True),2003-09-29,2026-11-12,5819,2026-11-13
 price,AOA,yfinance (auto_adjust=True),2008-11-11,2026-11-12,4529,2026-11-13
@@ -93,3 +95,4 @@ price,VWO,yfinance (auto_adjust=True),2005-03-10,2026-11-12,5455,2026-11-13
 price,XDEW.DE,yfinance (auto_adjust=True),2014-08-15,2026-11-12,3103,2026-11-13
 price,XEON.DE,yfinance (auto_adjust=True),2008-01-02,2026-11-12,4794,2026-11-13
 price,XG7S.DE,yfinance (auto_adjust=True),2013-08-14,2026-11-12,3360,2026-11-13
+price,^GSPC,yfinance (auto_adjust=True),1927-12-30,2026-11-30,24846,2026-12-01

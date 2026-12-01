@@ -5,8 +5,8 @@
     metrics.summary_table(prices, benchmark="SPY", rf=0.02)
 """
 
-from . import backtest, checks, data, factors, fx, metrics, portfolio, regimes, robo, robustness, signals, stylized
+from . import backtest, checks, data, factors, fx, metrics, portfolio, regimes, risk, robo, robustness, signals, stylized, technical
 
-__version__ = "0.7.0"
-__all__ = ["backtest", "checks", "data", "factors", "fx", "metrics", "portfolio", "regimes", "robo", "robustness", "signals",
-           "stylized"]
+__version__ = "0.8.0"
+__all__ = ["backtest", "checks", "data", "factors", "fx", "metrics", "portfolio", "regimes", "risk", "robo", "robustness", "signals",
+           "stylized", "technical"]

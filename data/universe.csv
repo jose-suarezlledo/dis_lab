@@ -72,3 +72,5 @@ EUNA.DE,iShares Core Global Aggregate Bond EUR Hedged (Acc),Bonds,EUR,Y,UCITS; g
 XG7S.DE,Xtrackers Global Government Bond EUR Hedged,Bonds,EUR,Y,UCITS; G7 government bonds hedged to EUR (Session 3)
 XEON.DE,Xtrackers EUR Overnight Rate Swap,Cash,EUR,Y,UCITS; euro cash at the overnight rate (Session 3)
 V60A.DE,Vanguard LifeStrategy 60% Equity (Acc),Multi-asset,EUR,Y,UCITS; one-fund 60/40 world portfolio (from Dec 2020; Session 3)
+AAPL,Apple Inc.,Single stock,USD,N,Session 6: the single stock picked with hindsight (a trap on purpose)
+^GSPC,S&P 500 price index (no dividends),US equity index,USD,N,Session 6: long history from 1927 for risk; price only so it understates total return

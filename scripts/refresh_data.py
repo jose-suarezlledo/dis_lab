@@ -154,6 +154,21 @@ def refresh_french(rep: Report) -> None:
         return
     data.save_french(f)
     rep.add("factors", "french_us_monthly", "refreshed", f.index[-1].date(), ", ".join(f.columns))
+    # Session 6: the daily file (US market with dividends + T-bills since 1926)
+    name = data.FRENCH_DAILY_NAME
+    try:
+        old_last = data.load_french(name).index[-1]
+    except KeyError:
+        old_last = None
+    try:
+        d = data.download_french_daily()
+        if d.empty or (old_last is not None and d.index[-1] < old_last):
+            raise ValueError("download ends before the cached file")
+    except Exception as e:
+        rep.add("factors", name, "failed", "" if old_last is None else old_last.date(), str(e))
+        return
+    data.save_french(d, name=name)
+    rep.add("factors", name, "refreshed", d.index[-1].date(), ", ".join(d.columns))
 
 
 def main(argv: list[str]) -> int:

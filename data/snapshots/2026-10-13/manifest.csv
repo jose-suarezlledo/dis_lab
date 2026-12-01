@@ -21,6 +21,7 @@ fred,TB3MS,FRED fredgraph.csv (latest vintage),1934-01-01,2026-10-01,1114,2026-1
 fred,UNRATE,FRED fredgraph.csv (latest vintage),1948-01-01,2026-10-01,945,2026-11-26
 fred,USREC,FRED fredgraph.csv (latest vintage),1854-12-01,2026-10-01,2063,2026-11-26
 price,4GLD.DE,yfinance (auto_adjust=True),2009-11-13,2026-10-12,4291,2026-10-14
+price,AAPL,yfinance (auto_adjust=True),1980-12-12,2026-10-13,11551,2026-12-01
 price,ACWI,yfinance (auto_adjust=True),2008-03-28,2026-10-13,4666,2026-10-14
 price,AGG,yfinance (auto_adjust=True),2003-09-29,2026-10-13,5797,2026-10-14
 price,AOA,yfinance (auto_adjust=True),2008-11-11,2026-10-13,4507,2026-10-14
@@ -93,3 +94,4 @@ price,VWO,yfinance (auto_adjust=True),2005-03-10,2026-10-13,5433,2026-10-14
 price,XDEW.DE,yfinance (auto_adjust=True),2014-08-15,2026-10-13,3081,2026-10-21
 price,XEON.DE,yfinance (auto_adjust=True),2008-01-02,2026-10-13,4772,2026-11-03
 price,XG7S.DE,yfinance (auto_adjust=True),2013-08-14,2026-10-13,3338,2026-11-03
+price,^GSPC,yfinance (auto_adjust=True),1927-12-30,2026-10-13,24813,2026-12-01

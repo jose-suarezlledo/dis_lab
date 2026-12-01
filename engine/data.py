@@ -524,6 +524,53 @@ def save_french(df: pd.DataFrame, name: str = "french_us_monthly", data_dir: Pat
     )
 
 
+FRENCH_DAILY_FILE = "F-F_Research_Data_Factors_daily"
+FRENCH_DAILY_NAME = "french_us_daily"
+
+
+def parse_french_daily_csv(text: str) -> pd.DataFrame:
+    """The daily Ken French factor file (rows like `19260701,  0.09, ...`, percent) as decimals."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(","))
+    header = [c.strip() for c in lines[start].split(",")[1:]]
+    rows = []
+    for line in lines[start + 1:]:
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts[0]) != 8 or not parts[0].isdigit():
+            break
+        rows.append([parts[0]] + [float(x) for x in parts[1:]])
+    df = pd.DataFrame(rows, columns=["yyyymmdd"] + header)
+    df.index = pd.to_datetime(df.pop("yyyymmdd"), format="%Y%m%d")
+    df.index.name = "date"
+    df = df.rename(columns={"Mkt-RF": "MKT_RF", "SMB": "SMB", "HML": "HML", "RF": "RF"})
+    return df.mask(df <= -99.99) / 100.0
+
+
+def download_french_daily() -> pd.DataFrame:
+    """Daily MKT_RF, SMB, HML, RF (decimals) from the Ken French library, July 1926 onwards."""
+    import zipfile
+
+    with urllib.request.urlopen(FRENCH_URL.format(name=FRENCH_DAILY_FILE), timeout=120) as resp:
+        z = zipfile.ZipFile(io.BytesIO(resp.read()))
+    text = z.read(z.namelist()[0]).decode("latin-1")
+    return parse_french_daily_csv(text)
+
+
+def us_market_daily(data_dir: Path | str | None = None) -> pd.DataFrame:
+    """Long-history daily US stock market, dividends included, and cash (Session 6).
+
+    Columns: MARKET = value of the CRSP value-weighted US market (all NYSE/AMEX/NASDAQ stocks,
+    dividends reinvested; Ken French MKT_RF + RF), CASH_LEVEL = value of one-month T-bills (RF),
+    both base 100 on the first day; RF = the daily T-bill return. From July 1926.
+    """
+    f = load_french(FRENCH_DAILY_NAME, data_dir)
+    out = pd.DataFrame(index=f.index)
+    out["MARKET"] = 100 * (1 + f["MKT_RF"] + f["RF"]).cumprod()
+    out["CASH_LEVEL"] = 100 * (1 + f["RF"]).cumprod()
+    out["RF"] = f["RF"]
+    return out
+
+
 def load_french(name: str = "french_us_monthly", data_dir: Path | str | None = None) -> pd.DataFrame:
     """Cached monthly factor returns (decimals), columns as in FRENCH_FACTORS.
 
