@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Studio · DIS Session 7</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { --red:#e30613; --ink:#141313; --mid:#5f5f5f; --line:#d9d9d9; --panel:#f6f6f6; --ok:#1a7f37; --warn:#b35c00; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: var(--ink); margin: 0; background: #fff; }
+  header { padding: 18px 24px 10px; border-bottom: 3px solid var(--red); }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 4px 0 0; color: var(--mid); font-size: 13px; }
+  main { padding: 12px 24px 40px; max-width: 1280px; }
+  section { border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 14px 0; }
+  section h2 { margin: 0 0 4px; font-size: 18px; }
+  section h2 .n { color: var(--red); margin-right: 6px; }
+  .why { color: var(--mid); font-size: 13px; margin: 0 0 10px; }
+  label { font-size: 13px; display: block; margin: 6px 0 2px; }
+  input, select, textarea { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid #bbb; border-radius: 4px; }
+  textarea { width: 100%; height: 48px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 4px; border: 1px solid var(--ink); background: #fff; cursor: pointer; margin: 6px 6px 0 0; }
+  button.primary { background: var(--ink); color: #fff; }
+  button.red { background: var(--red); border-color: var(--red); color: #fff; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .kpi { background: var(--panel); border-radius: 6px; padding: 8px 12px; min-width: 120px; }
+  .kpi .v { font-size: 20px; font-weight: bold; }
+  .kpi .l { font-size: 11px; color: var(--mid); }
+  .kpi.bad .v { color: var(--red); } .kpi.good .v { color: var(--ok); }
+  table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--panel); margin-left: 8px; }
+  .badge.red { background: #fde2e2; color: var(--red); } .badge.ok { background: #dff3e4; color: var(--ok); }
+  .note { font-size: 12px; color: var(--mid); }
+  .alarm { background: #fde2e2; border-left: 4px solid var(--red); padding: 8px 10px; font-size: 13px; margin: 8px 0; }
+  .okbox { background: #eef7f0; border-left: 4px solid var(--ok); padding: 8px 10px; font-size: 13px; margin: 8px 0; }
+  .meter { height: 14px; background: var(--panel); border-radius: 7px; position: relative; margin: 6px 0; width: 100%; max-width: 520px; }
+  .meter div { position: absolute; top: 0; bottom: 0; border-radius: 7px; }
+  pre { background: var(--panel); padding: 10px; font-size: 11px; white-space: pre-wrap; max-height: 280px; overflow: auto; }
+  .locked { opacity: .55; pointer-events: none; }
+  .plot { width: 100%; height: 320px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Strategy Studio <span style="color:var(--red)">·</span> test before you trust</h1>
+  <p>DIS Session 7 · Pre-register → design in-sample → count your tries → robustness → survival → open the hold-out once → write the charter.
+     Educational tool, not investment advice. Long only: one asset + T-bills, no leverage.</p>
+</header>
+<main>
+
+<section id="s0">
+  <h2><span class="n">00</span>Data</h2>
+  <p class="why">Daily adjusted closes (dividends reinvested) and a T-bill index, refreshed monthly from the course repository.</p>
+  <div class="row">
+    <button class="primary" id="btnLoad">Load course data</button>
+    <span class="note">or a local copy: <input type="file" id="file" accept=".csv"></span>
+    <span id="dataStatus" class="badge">not loaded</span>
+  </div>
+</section>
+
+<section id="s1">
+  <h2><span class="n">01</span>Pre-register <span id="preBadge" class="badge red">not locked</span></h2>
+  <p class="why">Write down what you believe and why <b>before</b> you see any result. Professional research teams do this so they cannot fool themselves later.</p>
+  <div class="grid2">
+    <div><label>Hypothesis (one sentence)</label><textarea id="pHyp" placeholder="e.g. Staying out of SPY when it is below its long-term average cuts the worst losses without giving up much return."></textarea></div>
+    <div><label>Why should this work? Who is on the other side, and why haven't they arbitraged it away?</label><textarea id="pWhy" placeholder="e.g. Investors under-react, then panic; crashes cluster in downtrends."></textarea></div>
+    <div><label>I will abandon the idea if… (write 2–3 conditions)</label><textarea id="pKill" placeholder="e.g. it does not beat buy-and-hold on worst loss in the hold-out; the drawdown exceeds the cone's 5th percentile; it needs a parameter that its neighbours do not support."></textarea></div>
+    <div>
+      <label>Asset</label><select id="pAsset"></select>
+      <label>In-sample ends (the rest is the hold-out you open only once)</label>
+      <select id="pSplit"><option>2012-12-31</option><option>2014-12-31</option><option selected>2016-12-31</option><option>2018-12-31</option></select>
+      <div><button class="red" id="btnLock">Lock pre-registration</button></div>
+    </div>
+  </div>
+  <div id="preInfo" class="note"></div>
+</section>
+
+<section id="s2">
+  <h2><span class="n">02</span>Design on the in-sample only <span id="trialBadge" class="badge">tries: 0</span></h2>
+  <p class="why">Every new combination you run is counted. The more you try, the higher the Sharpe that luck alone would give you.</p>
+  <div class="row">
+    <div><label>Rule</label><select id="rule">
+      <option value="trend">Trend filter (price vs its average)</option>
+      <option value="cross">Golden cross (fast vs slow average)</option>
+      <option value="dip">Buy the dip (RSI, above the 200-day)</option>
+      <option value="stop">Trailing stop</option>
+      <option value="vol">Volatility target</option>
+      <option value="trendvol">Trend filter × volatility target</option>
+    </select></div>
+    <div id="params" class="row"></div>
+    <div><label>Costs (bps one-way)</label><input id="cost" type="number" value="5" min="0" max="100" style="width:70px"></div>
+    <div><label>Timing</label><select id="lag"><option value="1" selected>Honest: decide at the close, invested next day</option><option value="2">Conservative: one more day</option><option value="0">Same day (look-ahead trap)</option></select></div>
+    <div><button class="primary" id="btnRun">Run on the in-sample</button></div>
+  </div>
+  <div id="lagWarn"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2"><div id="plotGrowth" class="plot"></div><div id="plotYears" class="plot"></div></div>
+  <h3 style="font-size:15px;margin:10px 0 2px">The luck meter</h3>
+  <p class="why">If you had tried <b id="nTr">0</b> rules with no edge at all, the best one would show a Sharpe of about <b id="hurdle">–</b> on this sample by luck alone
+     (Bailey &amp; López de Prado). PSR = probability your rule's true Sharpe is above 0; DSR = the same against the luck hurdle.</p>
+  <div class="meter" id="meter"></div>
+  <div id="luckText" class="note"></div>
+  <details><summary class="note">Research log (every try)</summary><table id="log"></table></details>
+</section>
+
+<section id="s3">
+  <h2><span class="n">03</span>Robustness battery (still in-sample)</h2>
+  <p class="why">A real effect survives small changes. A lucky one lives on a single peak. Note: looking at the neighbourhood counts as tries too.</p>
+  <button id="btnNeigh">Neighbourhood (parameter map)</button>
+  <button id="btnCost">Costs &amp; delay</button>
+  <button id="btnMonkey">Better than luck? (200 monkeys)</button>
+  <div class="grid2"><div id="plotNeigh" class="plot"></div><div><div id="costTable"></div><div id="monkeyText"></div><div id="plotMonkey" class="plot" style="height:220px"></div></div></div>
+</section>
+
+<section id="s4">
+  <h2><span class="n">04</span>Survival: what could the next 10 years look like?</h2>
+  <p class="why">We rebuild 1,000 possible futures from your in-sample history (blocks of 3 months glued at random, so calm and crisis spells stay together).
+     The question is not "how much will I make?" but "how bad can it get, and for how long can it trail buy-and-hold even if it works?"</p>
+  <button id="btnCone">Build the cone</button>
+  <div class="kpis" id="coneKpis"></div>
+  <div class="grid2"><div id="plotCone" class="plot"></div><div id="plotDD" class="plot"></div></div>
+</section>
+
+<section id="s5">
+  <h2><span class="n">05</span>Open the hold-out (once) <span id="hoBadge" class="badge">closed</span></h2>
+  <p class="why">The last years were never used to design the rule. You get one look. If you go back and tune after this, the hold-out is no longer a hold-out.</p>
+  <button class="red" id="btnHold">Open the hold-out with the last rule I ran</button>
+  <div class="kpis" id="hoKpis"></div>
+  <div id="hoText"></div>
+  <div id="plotHold" class="plot"></div>
+</section>
+
+<section id="s6">
+  <h2><span class="n">06</span>The strategy charter</h2>
+  <p class="why">What you would hand to an investment committee, or to the monitoring agent of Session 10: the rule, the evidence, and the conditions under which you stop.</p>
+  <button class="primary" id="btnCharter">Write the charter</button>
+  <button id="btnDl">Download charter (.json)</button>
+  <button id="btnDlTxt">Download charter (.txt)</button>
+  <button id="btnReset">Start a new study</button>
+  <pre id="charter">Run the steps above first.</pre>
+</section>
+
+<section>
+  <h2><span class="n">!</span>What could be wrong here?</h2>
+  <ol class="note">
+    <li><b>Look-ahead:</b> same-day timing earns the move that created the signal. Keep timing honest.</li>
+    <li><b>Hindsight asset:</b> a stock or coin chosen because it went up (AAPL, Bitcoin) flatters every rule.</li>
+    <li><b>Too many tries:</b> the best of many looks great by luck. Watch the luck meter, not the Sharpe.</li>
+    <li><b>Costs and delay:</b> high-turnover rules die at realistic costs; a one-day delay should not kill a real edge.</li>
+    <li><b>Benchmark:</b> compare with buy-and-hold of the same asset (and a 60/40 portfolio in your memo).</li>
+    <li><b>Sanity:</b> Sharpe above 1.5 or CAGR far above the asset's: assume a bug until proven otherwise.</li>
+    <li><b>One period:</b> one hold-out is one draw. Look at years, crises and the cone.</li>
+  </ol>
+</section>
+</main>
+
+<script>
+"use strict";
+const DATA_URL = "https://raw.githubusercontent.com/jose-suarezlledo/dis_lab/main/data/kits/rules_data_s6.csv";
+const KEY = "dis_studio_v1";
+let D = null;            // {dates:[Date], cols:{name:[...]}, tbill:[...]}
+let ST = load() || {study: 1, trials: [], pre: null, holdout: null, last: null, cone: null, neigh: null, costs: null, monkeys: null};
+const $ = id => document.getElementById(id);
+function save() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { /* storage blocked: the study lives until the page is closed */ } }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+const pct = (x, d = 1) => (x === null || x === undefined || !isFinite(x)) ? "–" : (x * 100).toFixed(d).replace("-", "−") + "%";
+const num = (x, d = 2) => (x === null || x === undefined || !isFinite(x)) ? "–" : x.toFixed(d).replace("-", "−");
+
+// ------------------------------------------------------------------ data
+function parse(text) {
+  const lines = text.split(/\r?\n/).filter(l => l && l[0] !== "#");
+  const head = lines[0].split(",");
+  const cols = {}; head.forEach(h => cols[h] = []);
+  for (let i = 1; i < lines.length; i++) {
+    const v = lines[i].split(",");
+    head.forEach((h, j) => cols[h].push(h === "date" ? v[j] : (v[j] === "" || v[j] === undefined ? NaN : +v[j])));
+  }
+  const dates = cols.date.map(s => new Date(s + "T00:00:00Z"));
+  const tb = cols.TBILL;
+  const cash = tb.map((x, i) => i === 0 || !isFinite(tb[i - 1]) || !isFinite(x) ? 0 : x / tb[i - 1] - 1);
+  const assets = head.filter(h => !["date", "TBILL", "TBILL_RATE_PCT"].includes(h));
+  return {dates, ds: cols.date, cols, cash, assets};
+}
+async function loadUrl() {
+  $("dataStatus").textContent = "loading…";
+  try { const r = await fetch(DATA_URL); if (!r.ok) throw new Error(r.status); ready(parse(await r.text()), "course data"); }
+  catch (e) { $("dataStatus").textContent = "could not fetch: use the file picker"; $("dataStatus").className = "badge red"; }
+}
+$("file").addEventListener("change", ev => { const f = ev.target.files[0]; if (!f) return; f.text().then(t => ready(parse(t), f.name)); });
+$("btnLoad").onclick = loadUrl;
+function ready(d, src) {
+  D = d;
+  $("dataStatus").textContent = `${src}: ${d.ds[0]} → ${d.ds[d.ds.length - 1]}, ${d.assets.length} assets`; $("dataStatus").className = "badge ok";
+  $("pAsset").innerHTML = d.assets.map(a => `<option ${a === "SPY" ? "selected" : ""}>${a}</option>`).join("");
+  restore();
+}
+
+// ------------------------------------------------------------------ indicators (mirror engine/technical.py)
+function sma(p, w) { const o = new Array(p.length).fill(NaN); let s = 0, n = 0;
+  for (let i = 0; i < p.length; i++) { s += p[i]; n++; if (n > w) { s -= p[i - w]; n--; } if (n === w) o[i] = s / w; } return o; }
+function rsi(p, w) { const n = p.length, o = new Array(n).fill(NaN); if (n <= w) return o;
+  let ag = 0, al = 0; for (let i = 1; i <= w; i++) { const d = p[i] - p[i - 1]; ag += Math.max(d, 0); al += Math.max(-d, 0); } ag /= w; al /= w;
+  const val = (g, l) => l === 0 ? (g > 0 ? 100 : 50) : 100 - 100 / (1 + g / l); o[w] = val(ag, al);
+  for (let i = w + 1; i < n; i++) { const d = p[i] - p[i - 1]; ag = (ag * (w - 1) + Math.max(d, 0)) / w; al = (al * (w - 1) + Math.max(-d, 0)) / w; o[i] = val(ag, al); } return o; }
+function rvol(p, lb) { const r = p.map((x, i) => i ? x / p[i - 1] - 1 : NaN), o = new Array(p.length).fill(NaN);
+  for (let i = lb; i < p.length; i++) { let m = 0; for (let j = i - lb + 1; j <= i; j++) m += r[j]; m /= lb; let v = 0; for (let j = i - lb + 1; j <= i; j++) v += (r[j] - m) ** 2; o[i] = Math.sqrt(v / (lb - 1)) * Math.sqrt(252); } return o; }
+function monthEnd(ds) { return ds.map((d, i) => i === ds.length - 1 ? false : d.slice(0, 7) !== ds[i + 1].slice(0, 7)); }
+function monthlyHold(raw, me) { const o = new Array(raw.length).fill(NaN); let cur = NaN; for (let i = 0; i < raw.length; i++) { if (me[i]) cur = raw[i]; o[i] = cur; } return o; }
+
+function exposure(p, ds, rule, q) {
+  const n = p.length, me = monthEnd(ds);
+  if (rule === "trend" || rule === "trendvol") {
+    const a = sma(p, q.window); let raw = new Array(n).fill(NaN), st = NaN;
+    for (let i = 0; i < n; i++) { if (!isFinite(a[i])) continue;
+      if (!(q.band > 0)) { raw[i] = p[i] > a[i] ? 1 : 0; continue; }
+      if (!isFinite(st)) st = p[i] > a[i] ? 1 : 0; else if (st === 1 && p[i] < a[i] * (1 - q.band)) st = 0; else if (st === 0 && p[i] > a[i] * (1 + q.band)) st = 1; raw[i] = st; }
+    if (q.check === "monthly") raw = monthlyHold(raw, me);
+    if (rule === "trend") return raw;
+    const v = exposure(p, ds, "vol", {target: q.target, lookback: 63}); return raw.map((x, i) => x * v[i]);
+  }
+  if (rule === "cross") { const f = sma(p, q.fast), s = sma(p, q.slow); return p.map((_, i) => isFinite(s[i]) ? (f[i] > s[i] ? 1 : 0) : NaN); }
+  if (rule === "vol") { const v = rvol(p, q.lookback); let raw = v.map(x => isFinite(x) ? Math.floor(Math.min(q.target / x, 1) / 0.1 + 1e-9) * 0.1 : NaN); return monthlyHold(raw, me); }
+  if (rule === "dip") { const r = rsi(p, q.rsi), ex = sma(p, q.exit), tr = sma(p, 200), o = new Array(n).fill(NaN); let st = 0;
+    for (let i = 0; i < n; i++) { if (!isFinite(r[i]) || !isFinite(ex[i]) || !isFinite(tr[i])) continue;
+      if (st === 0) { if (r[i] < q.entry && p[i] > tr[i]) st = 1; } else if (p[i] > ex[i]) st = 0; o[i] = st; } return o; }
+  if (rule === "stop") { const ma = sma(p, q.reentry), o = new Array(n).fill(NaN); let st = NaN, pk = NaN;
+    for (let i = 0; i < n; i++) { if (!isFinite(ma[i])) continue;
+      if (!isFinite(st)) { st = 1; pk = p[i]; } else if (st === 1) { pk = Math.max(pk, p[i]); if (p[i] <= pk * (1 - q.stop)) st = 0; } else if (p[i] > ma[i]) { st = 1; pk = p[i]; }
+      o[i] = st; } return o; }
+  if (rule === "bh") return p.map(() => 1);
+}
+
+// ------------------------------------------------------------------ backtest (mirror engine rule_backtest)
+function backtest(p, cash, e, lag, bps, i0, i1) {
+  // p, cash, e aligned arrays on the asset's own days; window [i0, i1] inclusive
+  const n = p.length, w = new Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) w[i] = i - lag >= 0 ? e[i - lag] : NaN;
+  let f = -1; for (let i = i0; i <= i1; i++) if (isFinite(w[i])) { f = i; break; }
+  if (f < 0) return null;
+  const b = Math.max(f - 1, i0);
+  const wt = []; let last = w[f]; for (let i = b; i <= i1; i++) { if (isFinite(w[i])) last = w[i]; wt.push(last); }
+  const m = wt.length, nav = new Array(m), ret = new Array(m).fill(0), held = new Array(m); let wn = wt[0], prev = wt[0], trades = 0, traded = 0;
+  nav[0] = 100; held[0] = wn; const cr = bps / 1e4;
+  for (let k = 1; k < m; k++) { const i = b + k, ra = p[i] / p[i - 1] - 1, rc = cash[i]; let c = 0;
+    if (Math.abs(wt[k] - prev) > 1e-12) { const t = Math.abs(wt[k] - wn); trades++; traded += t; c = t * cr; wn = wt[k]; prev = wt[k]; }
+    held[k] = wn; const g = wn * ra + (1 - wn) * rc; ret[k] = (1 + g) * (1 - c) - 1; nav[k] = nav[k - 1] * (1 + ret[k]);
+    const den = wn * (1 + ra) + (1 - wn) * (1 + rc); wn = den > 0 ? wn * (1 + ra) / den : wn; }
+  return {b, nav, ret, held, trades, traded, i0: b, i1};
+}
+function stats(bt, cash, ds) {
+  const nav = bt.nav, r = bt.ret.slice(1), days = (new Date(ds[bt.i1]) - new Date(ds[bt.i0])) / 864e5, yrs = days / 365.25;
+  const cagr = Math.pow(nav[nav.length - 1] / nav[0], 1 / yrs) - 1;
+  const mean = r.reduce((a, x) => a + x, 0) / r.length, sd = Math.sqrt(r.reduce((a, x) => a + (x - mean) ** 2, 0) / (r.length - 1));
+  const vol = sd * Math.sqrt(252); let cg = 1; for (let i = bt.i0 + 1; i <= bt.i1; i++) cg *= 1 + cash[i];
+  const rf = Math.pow(cg, 1 / yrs) - 1; let pk = -Infinity, dd = 0; for (const v of nav) { pk = Math.max(pk, v); dd = Math.min(dd, v / pk - 1); }
+  const yr = {}; for (let k = 0; k < nav.length; k++) { const y = ds[bt.i0 + k].slice(0, 4); if (!yr[y]) yr[y] = {s: k ? nav[k - 1] : nav[0], e: nav[k], first: ds[bt.i0 + k]}; yr[y].e = nav[k]; }
+  const years = Object.entries(yr).filter(([y, v], j, a) => j > 0 && j < a.length - 1 || (j === a.length - 1 && ds[bt.i1].slice(5) >= "12-28")).map(([y, v]) => [y, v.e / v.s - 1]);
+  const ex = r.map((x, k) => x - cash[bt.i0 + 1 + k]);
+  return {cagr, vol, sharpe: (cagr - rf) / vol, rf, maxdd: dd, years, worst: Math.min(...years.map(x => x[1])), inmkt: bt.held.reduce((a, x) => a + x, 0) / bt.held.length,
+          tradesPy: bt.trades / yrs, turnoverPy: bt.traded / yrs, ex, yrs};
+}
+
+// ------------------------------------------------------------------ statistics (mirror engine/validation.py)
+function ncdf(x) { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989422804014327 * Math.exp(-x * x / 2);
+  const p = d * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return x >= 0 ? 1 - p : p; }
+function nppf(p) { let lo = -10, hi = 10; for (let k = 0; k < 100; k++) { const m = (lo + hi) / 2; if (ncdf(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; }
+const GAMMA = 0.5772156649015329;
+function emax(N, sd) { if (N <= 1) return 0; return sd * ((1 - GAMMA) * nppf(1 - 1 / N) + GAMMA * nppf(1 - 1 / (N * Math.E))); }
+function psr(ex, hurdleAnnual) { const n = ex.length, m = ex.reduce((a, x) => a + x, 0) / n; let v = 0, s3 = 0, s4 = 0;
+  for (const x of ex) v += (x - m) ** 2; const sd1 = Math.sqrt(v / (n - 1)), sd0 = Math.sqrt(v / n);
+  for (const x of ex) { const z = (x - m) / sd0; s3 += z ** 3; s4 += z ** 4; } const g3 = s3 / n, g4 = s4 / n, sr = m / sd1, h = hurdleAnnual / Math.sqrt(252);
+  const den = 1 - g3 * sr + (g4 - 1) / 4 * sr * sr; return den > 0 ? ncdf((sr - h) * Math.sqrt(n - 1) / Math.sqrt(den)) : NaN; }
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+// ------------------------------------------------------------------ UI: parameters
+const PDEF = {
+  trend: [["window", "Average (days)", 200, 10, 400, 10], ["check", "Check", "monthly", ["daily", "monthly"]], ["band", "Band (%)", 0, 0, 5, 0.5]],
+  cross: [["fast", "Fast average", 50, 5, 150, 5], ["slow", "Slow average", 200, 50, 400, 10]],
+  dip: [["rsi", "RSI days", 2, 2, 10, 1], ["entry", "Enter below", 10, 1, 50, 1], ["exit", "Exit above average of (days)", 5, 2, 30, 1]],
+  stop: [["stop", "Stop (%)", 10, 2, 30, 0.5], ["reentry", "Re-enter above average of (days)", 50, 10, 300, 10]],
+  vol: [["target", "Target vol (%)", 12, 4, 30, 1], ["lookback", "Lookback (days)", 63, 21, 252, 1]],
+  trendvol: [["window", "Average (days)", 200, 10, 400, 10], ["check", "Check", "monthly", ["daily", "monthly"]], ["target", "Target vol (%)", 12, 4, 30, 1]],
+};
+function drawParams() { const r = $("rule").value;
+  $("params").innerHTML = PDEF[r].map(([k, l, d, a, b, s]) => Array.isArray(a)
+    ? `<div><label>${l}</label><select id="q_${k}">${a.map(o => `<option ${o === d ? "selected" : ""}>${o}</option>`).join("")}</select></div>`
+    : `<div><label>${l}</label><input id="q_${k}" type="number" value="${d}" min="${a}" max="${b}" step="${s}" style="width:80px"></div>`).join(""); }
+$("rule").onchange = drawParams; drawParams();
+function readParams() { const r = $("rule").value, q = {};
+  for (const [k, , , a] of PDEF[r]) { const v = $("q_" + k).value; q[k] = Array.isArray(a) ? v : +v; }
+  if ("band" in q) q.band = q.band / 100; if ("stop" in q) q.stop = q.stop / 100; if ("target" in q) q.target = q.target / 100; return q; }
+function describe(rule, q, asset) {
+  const pc = x => (x * 100).toFixed(1).replace(".0", "") + "%";
+  switch (rule) {
+    case "trend": return `Hold ${asset} while its close is above its ${q.window}-day average${q.band ? ` (exit ${pc(q.band)} below, re-enter ${pc(q.band)} above)` : ""}, checked ${q.check === "monthly" ? "on the last trading day of each month" : "every day"}; otherwise T-bills.`;
+    case "cross": return `Hold ${asset} while its ${q.fast}-day average is above its ${q.slow}-day average; otherwise T-bills.`;
+    case "dip": return `Buy ${asset} when its ${q.rsi}-day RSI falls below ${q.entry} while it is above its 200-day average; sell when it closes above its ${q.exit}-day average; otherwise T-bills.`;
+    case "stop": return `Hold ${asset}; sell after a ${pc(q.stop)} fall from the highest close since entry; buy back when it closes above its ${q.reentry}-day average.`;
+    case "vol": return `Hold ${asset} at ${pc(q.target)} ÷ its ${q.lookback}-day volatility (max 100%, 10% steps), reviewed monthly; the rest in T-bills.`;
+    case "trendvol": return `Trend filter (${q.window}-day, ${q.check}) times a ${pc(q.target)} volatility target; the rest in T-bills.`;
+  }
+}
+
+// ------------------------------------------------------------------ state helpers
+function assetArrays(asset) { // the asset's own trading days only
+  const idx = []; D.cols[asset].forEach((x, i) => { if (isFinite(x)) idx.push(i); });
+  return {idx, p: idx.map(i => D.cols[asset][i]), cash: idx.map(i => D.cash[i]), ds: idx.map(i => D.ds[i])};
+}
+function splitIndex(ds, split) { let k = 0; while (k < ds.length && ds[k] <= split) k++; return k - 1; }
+function current() { if (!D) { alert("Load the data first (step 00)."); return null; }
+  const asset = ST.pre ? ST.pre.asset : $("pAsset").value, split = ST.pre ? ST.pre.split : $("pSplit").value;
+  const A = assetArrays(asset), iS = splitIndex(A.ds, split);
+  return {asset, split, A, iS, rule: $("rule").value, q: readParams(), cost: +$("cost").value, lag: +$("lag").value}; }
+function trialKey(c) { return JSON.stringify([c.asset, c.rule, c.q, c.cost, c.lag]); }
+function addTrial(c, s) { const k = trialKey(c); if (ST.trials.some(t => t.key === k)) return false;
+  ST.trials.push({key: k, n: ST.trials.length + 1, time: new Date().toISOString(), asset: c.asset, rule: c.rule, q: c.q, cost: c.cost, lag: c.lag, sharpe: s.sharpe, cagr: s.cagr, maxdd: s.maxdd}); return true; }
+
+// ------------------------------------------------------------------ step 1: pre-register
+$("btnLock").onclick = () => {
+  if (!D) { alert("Load the data first (step 00)."); return; }
+  if ($("pHyp").value.trim().length < 15 || $("pWhy").value.trim().length < 15) { alert("Write the hypothesis and why it should work first (one honest sentence each)."); return; }
+  ST.pre = {hypothesis: $("pHyp").value.trim(), why: $("pWhy").value.trim(), abandon: $("pKill").value.trim(), asset: $("pAsset").value, split: $("pSplit").value, locked_at: new Date().toISOString()};
+  save(); restore();
+};
+
+// ------------------------------------------------------------------ step 2: run
+$("lag").onchange = () => { $("lagWarn").innerHTML = $("lag").value === "0" ? `<div class="alarm">Same-day timing: the rule earns the move that created its own signal. This is the look-ahead trap: numbers will look far better than anything you could trade.</div>` : ""; };
+$("btnRun").onclick = () => { const c = current(); if (!c) return;
+  if (!ST.pre) $("preBadge").textContent = "not locked: you are designing without a pre-registration";
+  const e = exposure(c.A.p, c.A.ds, c.rule, c.q);
+  const bt = backtest(c.A.p, c.A.cash, e, c.lag, c.cost, 0, c.iS); if (!bt) { alert("The rule never had enough history in the in-sample."); return; }
+  const bh = backtest(c.A.p, c.A.cash, c.A.p.map(() => 1), 1, 0, bt.i0, c.iS);
+  const s = stats(bt, c.A.cash, c.A.ds), sb = stats(bh, c.A.cash, c.A.ds);
+  addTrial(c, s); ST.last = {asset: c.asset, split: c.split, rule: c.rule, q: c.q, cost: c.cost, lag: c.lag, text: describe(c.rule, c.q, c.asset),
+    stats: strip(s), bh: strip(sb), start: c.A.ds[bt.i0], end: c.A.ds[c.iS], psr: psr(s.ex, 0)};
+  ST.cone = ST.neigh = ST.costs = ST.monkeys = null; save();
+  showRun(c, bt, bh, s, sb); luck(s); logTable(); $("btnNeigh").disabled = $("btnCost").disabled = $("btnMonkey").disabled = $("btnCone").disabled = false;
+};
+function strip(s) { return {cagr: s.cagr, vol: s.vol, sharpe: s.sharpe, maxdd: s.maxdd, worst: s.worst, inmkt: s.inmkt, tradesPy: s.tradesPy, rf: s.rf, yrs: s.yrs}; }
+function kpi(v, l, cls = "") { return `<div class="kpi ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`; }
+function showRun(c, bt, bh, s, sb) {
+  const sane = s.sharpe > 1.5 || s.cagr > sb.cagr + 0.08;
+  $("kpis").innerHTML = kpi(pct(s.cagr), `CAGR (buy & hold ${pct(sb.cagr)})`) + kpi(num(s.sharpe), `Sharpe vs T-bills (B&H ${num(sb.sharpe)})`, sane ? "bad" : "") +
+    kpi(pct(s.maxdd, 0), `Worst loss (B&H ${pct(sb.maxdd, 0)})`, "bad") + kpi(pct(s.worst, 0), `Worst calendar year (B&H ${pct(sb.worst, 0)})`) +
+    kpi(pct(s.inmkt, 0), "Time in the market") + kpi(num(s.tradesPy, 1), "Trades per year") +
+    (sane ? `<div class="alarm" style="width:100%">Sanity alarm: Sharpe above 1.5 or return far above buy-and-hold. Assume a bug or a trap until you can explain it.</div>` : "");
+  const x = c.A.ds.slice(bt.i0, c.iS + 1);
+  Plotly.react("plotGrowth", [{x, y: bt.nav, name: "Your rule", line: {color: "#e30613"}}, {x, y: bh.nav.slice(0, x.length), name: `Buy & hold ${c.asset}`, line: {color: "#141313"}}],
+    {title: {text: "Growth of 100, in-sample (log scale)", font: {size: 13}}, yaxis: {type: "log"}, margin: {t: 36, l: 50, r: 10, b: 30}, legend: {orientation: "h"}}, {displayModeBar: false});
+  const ys = s.years.map(a => a[0]), bmap = Object.fromEntries(sb.years);
+  Plotly.react("plotYears", [{x: ys, y: s.years.map(a => a[1] * 100), type: "bar", name: "Your rule", marker: {color: "#e30613"}}, {x: ys, y: ys.map(y => (bmap[y] || 0) * 100), type: "bar", name: "Buy & hold", marker: {color: "#9a9a9a"}}],
+    {title: {text: "Calendar years (%)", font: {size: 13}}, barmode: "group", margin: {t: 36, l: 40, r: 10, b: 30}, legend: {orientation: "h"}}, {displayModeBar: false});
+}
+function luck(s) {
+  const N = ST.trials.length, yrs = s.yrs, h = emax(N, 1 / Math.sqrt(yrs)), P = psr(s.ex, 0), Dd = psr(s.ex, h);
+  $("trialBadge").textContent = `tries: ${N}`; $("nTr").textContent = N; $("hurdle").textContent = num(h);
+  const mx = 1.6, w = v => Math.max(0, Math.min(100, v / mx * 100));
+  $("meter").innerHTML = `<div style="left:0;width:${w(h)}%;background:#f3c7c7"></div><div style="left:${w(s.sharpe)}%;width:3px;background:#141313"></div>`;
+  $("luckText").innerHTML = `Pink = the Sharpe luck alone would give after ${N} tries (${num(h)}). Black line = your rule's Sharpe (${num(s.sharpe)}). ` +
+    `PSR = <b>${pct(P, 0)}</b> · DSR after ${N} tries = <b>${pct(Dd, 0)}</b>. ` +
+    (Dd < 0.95 ? `<span style="color:var(--red)">Below 95%: the result is not distinguishable from the best of ${N} lucky tries.</span>` : `<span style="color:var(--ok)">Above 95% so far. Keep the number of tries honest.</span>`) +
+    ` <i>(Assumes independent tries with no edge, years in-sample = ${num(yrs, 1)}. Correlated variants count for less than one try each, so this is a conservative bar.)</i>`;
+  ST.last.trials = N; ST.last.hurdle = h; ST.last.dsr = Dd; ST.last.psr = P; save();
+}
+function logTable() { $("log").innerHTML = `<tr><th>#</th><th>Asset</th><th>Rule</th><th>Parameters</th><th>Costs</th><th>Timing</th><th>Sharpe</th><th>CAGR</th><th>Worst loss</th></tr>` +
+  ST.trials.map(t => `<tr><td>${t.n}</td><td>${t.asset}</td><td>${t.rule}</td><td>${JSON.stringify(t.q).replace(/[{}"]/g, "")}</td><td>${t.cost}</td><td>${t.lag}</td><td>${num(t.sharpe)}</td><td>${pct(t.cagr)}</td><td>${pct(t.maxdd, 0)}</td></tr>`).join(""); }
+
+// ------------------------------------------------------------------ step 3: robustness
+const GRID = {
+  trend: [["window", [50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300]], ["band", [0, 0.01, 0.02, 0.03]]],
+  trendvol: [["window", [50, 100, 150, 200, 250, 300]], ["target", [0.08, 0.10, 0.12, 0.14, 0.16]]],
+  cross: [["fast", [20, 30, 40, 50, 60, 70, 80, 90, 100]], ["slow", [100, 125, 150, 175, 200, 225, 250, 275, 300]]],
+  dip: [["entry", [5, 10, 15, 20, 25, 30]], ["exit", [3, 5, 10, 20]]],
+  stop: [["stop", [0.05, 0.075, 0.10, 0.125, 0.15, 0.175, 0.20]], ["reentry", [20, 50, 100, 200]]],
+  vol: [["target", [0.08, 0.10, 0.12, 0.14, 0.16]], ["lookback", [21, 63, 126, 252]]],
+};
+$("btnNeigh").onclick = () => { const c = current(); if (!c || !ST.last) return; const [[kx, vx], [ky, vy]] = GRID[c.rule]; const z = [], txt = [];
+  for (const b of vy) { const row = [], tr = []; for (const a of vx) { const q = {...c.q, [kx]: a, [ky]: b};
+      if (c.rule === "cross" && q.fast >= q.slow) { row.push(null); tr.push(""); continue; }
+      const bt = backtest(c.A.p, c.A.cash, exposure(c.A.p, c.A.ds, c.rule, q), c.lag, c.cost, 0, c.iS); if (!bt) { row.push(null); tr.push(""); continue; }
+      const s = stats(bt, c.A.cash, c.A.ds); addTrial({...c, q}, s); row.push(+s.sharpe.toFixed(2)); tr.push(`Sharpe ${num(s.sharpe)}, worst loss ${pct(s.maxdd, 0)}`); }
+    z.push(row); txt.push(tr); }
+  const fmt = v => typeof v === "number" && v < 1 ? (v * 100).toFixed(1) + "%" : v;
+  Plotly.react("plotNeigh", [{z, x: vx.map(fmt).map(String), y: vy.map(fmt).map(String), text: txt, type: "heatmap", colorscale: [[0, "#f7f7f7"], [1, "#e30613"]], hoverinfo: "text+x+y", texttemplate: "%{z}", showscale: false}],
+    {title: {text: `Sharpe across the neighbourhood (${kx} × ${ky}); your rule: ${fmt(c.q[kx])} × ${fmt(c.q[ky])}`, font: {size: 12}}, xaxis: {title: kx, type: "category"}, yaxis: {title: ky, type: "category"}, margin: {t: 40, l: 60, r: 10, b: 40}}, {displayModeBar: false});
+  const flat = z.flat().filter(v => v !== null), beat = flat.filter(v => v > ST.last.bh.sharpe).length;
+  ST.neigh = {cells: flat.length, share_above_bh: beat / flat.length, min: Math.min(...flat), median: flat.sort((a, b) => a - b)[Math.floor(flat.length / 2)], max: Math.max(...flat)};
+  save(); logTable(); luck(ST.lastStats || reStats(c)); };
+function reStats(c) { const bt = backtest(c.A.p, c.A.cash, exposure(c.A.p, c.A.ds, ST.last.rule, ST.last.q), ST.last.lag, ST.last.cost, 0, c.iS); return stats(bt, c.A.cash, c.A.ds); }
+$("btnCost").onclick = () => { const c = current(); if (!c || !ST.last) return; const e = exposure(c.A.p, c.A.ds, c.rule, c.q); const rows = [];
+  for (const lag of [1, 2]) for (const bps of [0, 5, 10, 20, 50]) { const s = stats(backtest(c.A.p, c.A.cash, e, lag, bps, 0, c.iS), c.A.cash, c.A.ds); rows.push({lag, bps, cagr: s.cagr, sharpe: s.sharpe, dd: s.maxdd}); }
+  ST.costs = rows; save();
+  $("costTable").innerHTML = `<table><tr><th>Timing</th><th>Costs (bps)</th><th>CAGR</th><th>Sharpe</th><th>Worst loss</th></tr>` + rows.map(r => `<tr><td>${r.lag === 1 ? "next day" : "one more day"}</td><td>${r.bps}</td><td>${pct(r.cagr)}</td><td>${num(r.sharpe)}</td><td>${pct(r.dd, 0)}</td></tr>`).join("") + `</table>` +
+    `<p class="note">Buy-and-hold in-sample: ${pct(ST.last.bh.cagr)} · Sharpe ${num(ST.last.bh.sharpe)}. A real edge survives 10–20 bps and one more day of delay.</p>`; };
+$("btnMonkey").onclick = () => { const c = current(); if (!c || !ST.last) return; const e = exposure(c.A.p, c.A.ds, c.rule, c.q);
+  const bt = backtest(c.A.p, c.A.cash, e, c.lag, c.cost, 0, c.iS), s = stats(bt, c.A.cash, c.A.ds);
+  const held = []; for (let i = bt.i0; i <= c.iS; i++) held.push(isFinite(e[i - c.lag]) ? e[i - c.lag] : 0); const m = held.length, R = rng(7), cg = [], dd = [];
+  for (let k = 0; k < 200; k++) { const sh = Math.floor(252 + R() * (m - 504)); const ex = new Array(c.A.p.length).fill(NaN); for (let j = 0; j < m; j++) ex[bt.i0 + j] = held[(j - sh + m) % m];
+    const b = backtest(c.A.p, c.A.cash, ex, 0, c.cost, bt.i0, c.iS); const sm = stats(b, c.A.cash, c.A.ds); cg.push(sm.cagr); dd.push(sm.maxdd); }
+  const pc = cg.filter(x => x < s.cagr).length / 200, pd = dd.filter(x => x < s.maxdd).length / 200; ST.monkeys = {beat_return: pc, beat_worst_loss: pd}; save();
+  $("monkeyText").innerHTML = `<p style="font-size:13px">200 "monkeys" hold exactly your positions (same time in the market, same number of trades) but at random dates. Your rule beats <b>${pct(pc, 0)}</b> of them on return and <b>${pct(pd, 0)}</b> on worst loss.
+    ${pc < 0.9 && pd < 0.9 ? '<span style="color:var(--red)">Its timing is hard to tell from luck.</span>' : '<span style="color:var(--ok)">Its timing adds something.</span>'}</p>`;
+  Plotly.react("plotMonkey", [{x: cg.map(v => v * 100), type: "histogram", marker: {color: "#bbb"}, name: "monkeys"}], {shapes: [{type: "line", x0: s.cagr * 100, x1: s.cagr * 100, y0: 0, y1: 1, yref: "paper", line: {color: "#e30613", width: 3}}],
+    title: {text: "CAGR of the monkeys (%) · red = your rule", font: {size: 12}}, margin: {t: 30, l: 30, r: 10, b: 30}, showlegend: false}, {displayModeBar: false}); };
+
+// ------------------------------------------------------------------ step 4: survival cone
+function bootstrap(rs, rb, H, paths, block, seed) { const R = rng(seed), T = rs.length, nb = Math.ceil(H / block);
+  const P = [5, 25, 50, 75, 95], step = 21, cols = Math.floor(H / step), navs = [], dds = [], ends = [], behind = {1: 0, 3: 0, 5: 0, 10: 0}, longest = [];
+  for (let k = 0; k < paths; k++) { let v = 1, b = 1, pk = 1, dd = 0, rp = 1, cur = 0, best = 0; const samp = []; let t = 0;
+    for (let j = 0; j < nb && t < H; j++) { const s = Math.floor(R() * (T - block + 1)); for (let u = 0; u < block && t < H; u++, t++) {
+      v *= 1 + rs[s + u]; b *= 1 + rb[s + u]; pk = Math.max(pk, v); dd = Math.min(dd, v / pk - 1); const rel = v / b; if (rel < rp * (1 - 1e-12)) { cur++; best = Math.max(best, cur); } else { rp = rel; cur = 0; }
+      if ((t + 1) % step === 0) samp.push(v); for (const y of [1, 3, 5, 10]) if (t + 1 === Math.round(y * 252) && v < b) behind[y]++; } }
+    navs.push(samp); dds.push(dd); ends.push(v); longest.push(best / 252); }
+  const q = (arr, p) => { const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(p / 100 * a.length))]; };
+  const bands = {}; for (const p of P) bands[p] = Array.from({length: cols}, (_, c) => q(navs.map(n => n[c]), p));
+  const yrs = H / 252; Object.keys(behind).forEach(y => behind[y] /= paths);
+  return {bands, dds, p_dd: Object.fromEntries([-0.2, -0.3, -0.4, -0.5].map(l => [l, dds.filter(d => d <= l).length / paths])),
+    p_loss: ends.filter(e => e < 1).length / paths, cagr_med: Math.pow(q(ends, 50), 1 / yrs) - 1, cagr_p5: Math.pow(q(ends, 5), 1 / yrs) - 1,
+    dd_med: q(dds, 50), dd_p5: q(dds, 5), behind, longest_med: q(longest, 50), H, step}; }
+function inSampleReturns(c) { const e = exposure(c.A.p, c.A.ds, ST.last.rule, ST.last.q), bt = backtest(c.A.p, c.A.cash, e, ST.last.lag, ST.last.cost, 0, c.iS);
+  const rs = bt.ret.slice(1), rb = []; for (let i = bt.i0 + 1; i <= c.iS; i++) rb.push(c.A.p[i] / c.A.p[i - 1] - 1); return {rs, rb}; }
+$("btnCone").onclick = () => { const c = current(); if (!c || !ST.last) return; const {rs, rb} = inSampleReturns(c); const B = bootstrap(rs, rb, 2520, 1000, 63, 3);
+  ST.cone = {p5_cagr_10y: B.cagr_p5, median_cagr_10y: B.cagr_med, p_drawdown: B.p_dd, p5_max_drawdown: B.dd_p5, median_max_drawdown: B.dd_med, p_loss_10y: B.p_loss, p_behind_bh: B.behind, longest_trailing_years_median: B.longest_med}; save();
+  $("coneKpis").innerHTML = kpi(pct(B.cagr_med), "Median 10-year CAGR") + kpi(pct(B.cagr_p5), "Bad case (1 in 20) 10-year CAGR", "bad") + kpi(pct(B.dd_med, 0), "Typical worst loss in 10 years") +
+    kpi(pct(B.dd_p5, 0), "Bad-case worst loss (1 in 20)", "bad") + kpi(pct(B.p_dd[-0.3], 0), "Odds of a fall worse than −30%") +
+    kpi(pct(B.behind[5], 0), "Odds of trailing buy & hold after 5 years") + kpi(num(B.longest_med, 1) + " yrs", "Typical longest stretch trailing buy & hold");
+  const x = Array.from({length: B.bands[50].length}, (_, i) => (i + 1) * 21 / 252);
+  Plotly.react("plotCone", [{x, y: B.bands[95], line: {width: 0}, showlegend: false, hoverinfo: "skip"}, {x, y: B.bands[5], fill: "tonexty", fillcolor: "rgba(227,6,19,.12)", line: {width: 0}, name: "5th–95th"},
+    {x, y: B.bands[75], line: {width: 0}, showlegend: false, hoverinfo: "skip"}, {x, y: B.bands[25], fill: "tonexty", fillcolor: "rgba(227,6,19,.25)", line: {width: 0}, name: "25th–75th"},
+    {x, y: B.bands[50], line: {color: "#e30613"}, name: "median"}], {title: {text: "Value of 1 over the next 10 years (1,000 resampled futures)", font: {size: 12}}, xaxis: {title: "years"}, yaxis: {type: "log"}, margin: {t: 36, l: 40, r: 10, b: 40}, legend: {orientation: "h"}}, {displayModeBar: false});
+  Plotly.react("plotDD", [{x: B.dds.map(d => d * 100), type: "histogram", marker: {color: "#141313"}}], {title: {text: "Worst loss within 10 years, across futures (%)", font: {size: 12}}, margin: {t: 36, l: 40, r: 10, b: 30}}, {displayModeBar: false}); };
+
+// ------------------------------------------------------------------ step 5: hold-out
+$("btnHold").onclick = () => { const c = current(); if (!c || !ST.last) { alert("Run a rule first."); return; }
+  if (ST.holdout) { alert("You already opened the hold-out for this study. Start a new study to test another idea (and say so in your memo)."); return; }
+  if (!confirm(`Open the hold-out once for: ${ST.last.text}\n\nAfter this, any change to the rule makes the hold-out an in-sample.`)) return;
+  const A = c.A, e = exposure(A.p, A.ds, ST.last.rule, ST.last.q), i0 = c.iS, i1 = A.p.length - 1;
+  const bt = backtest(A.p, A.cash, e, ST.last.lag, ST.last.cost, i0, i1), bh = backtest(A.p, A.cash, A.p.map(() => 1), 1, 0, bt.i0, i1);
+  const s = stats(bt, A.cash, A.ds), sb = stats(bh, A.cash, A.ds); const H = bt.nav.length - 1;
+  const {rs, rb} = inSampleReturns(c); const B = bootstrap(rs, rb, H, 1000, 63, 3); const endV = bt.nav[bt.nav.length - 1] / bt.nav[0];
+  const lastBand = k => B.bands[k][B.bands[k].length - 1]; const inside = endV >= lastBand(5) && endV <= lastBand(95) && s.maxdd >= B.dd_p5;
+  ST.holdout = {opened_at: new Date().toISOString(), start: A.ds[bt.i0], end: A.ds[i1], rule: ST.last.text, stats: strip(s), bh: strip(sb), end_value: endV, cone_p5: lastBand(5), cone_p95: lastBand(95), dd_p5: B.dd_p5, inside_cone: inside}; save();
+  showHold(A.ds.slice(bt.i0, i1 + 1), bt.nav, bh.nav, B); restore(); };
+function showHold(x, nav, bnav, B) { const h = ST.holdout, s = h.stats, sb = h.bh;
+  $("hoKpis").innerHTML = kpi(pct(s.cagr), `CAGR (B&H ${pct(sb.cagr)})`) + kpi(num(s.sharpe), `Sharpe (B&H ${num(sb.sharpe)})`) + kpi(pct(s.maxdd, 0), `Worst loss (B&H ${pct(sb.maxdd, 0)})`, "bad") +
+    kpi(num(ST.last && ST.last.stats ? ST.last.stats.sharpe : NaN), "In-sample Sharpe, for comparison");
+  $("hoText").innerHTML = (h.inside_cone ? `<div class="okbox">Inside the cone: the hold-out ended between the 5th and 95th percentile of the futures you built from the in-sample, and its worst loss was not beyond the bad case. The rule behaved like its backtest said it could.</div>`
+    : `<div class="alarm">Outside the cone: the hold-out ended at ${num(h.end_value)} vs a 5th–95th range of ${num(h.cone_p5)}–${num(h.cone_p95)}, or its worst loss (${pct(s.maxdd, 0)}) went beyond the bad case (${pct(h.dd_p5, 0)}). Something changed, or the backtest was too good to be true.</div>`);
+  if (x && B) { const xs = B.bands[50].map((_, i) => x[Math.min(x.length - 1, (i + 1) * 21)]); const n0 = nav[0], b0 = bnav[0];
+    Plotly.react("plotHold", [{x: xs, y: B.bands[95], line: {width: 0}, showlegend: false, hoverinfo: "skip"}, {x: xs, y: B.bands[5], fill: "tonexty", fillcolor: "rgba(227,6,19,.12)", line: {width: 0}, name: "cone from the in-sample (5th–95th)"},
+      {x, y: nav.map(v => v / n0), line: {color: "#e30613", width: 2.5}, name: "your rule, hold-out"}, {x, y: bnav.map(v => v / b0), line: {color: "#141313"}, name: "buy & hold"}],
+      {title: {text: "The hold-out against the cone you drew before seeing it", font: {size: 12}}, yaxis: {type: "log"}, margin: {t: 36, l: 40, r: 10, b: 30}, legend: {orientation: "h"}}, {displayModeBar: false}); } }
+
+// ------------------------------------------------------------------ step 6: charter
+function charter() { const L = ST.last || {}, C = ST.cone || {}, H = ST.holdout;
+  const kill = [];
+  if (C.p5_max_drawdown !== undefined) kill.push({check: "drawdown", rule: `Review if the live loss from the peak is worse than ${pct(C.p5_max_drawdown, 0)} (the 1-in-20 bad case of the cone).`, threshold: +C.p5_max_drawdown.toFixed(4)});
+  if (C.p_behind_bh) kill.push({check: "relative", rule: `Do not abandon only for trailing buy-and-hold: expected ${pct(C.p_behind_bh[5], 0)} of the time after 5 years; typical longest stretch ${num(C.longest_trailing_years_median, 1)} years.`});
+  kill.push({check: "process", rule: "Abandon if the reason it should work (the pre-registration) is no longer true, whatever the numbers say."});
+  return {charter_version: 1, course: "DIS Session 7 · Strategy Studio", written_at: new Date().toISOString(), study_number: ST.study,
+    preregistration: ST.pre, rule: {plain_english: L.text, asset: L.asset, kind: L.rule, parameters: L.q, timing_lag_days: L.lag, cost_bps_one_way: L.cost, cash: "3-month T-bills"},
+    evidence: {in_sample: {start: L.start, end: L.end, ...(L.stats || {}), buy_and_hold: L.bh}, tries_counted: ST.trials.length, luck_hurdle_sharpe: L.hurdle, psr: L.psr, dsr: L.dsr,
+      neighbourhood: ST.neigh, costs_and_delay: ST.costs, monkeys: ST.monkeys, survival_10y: ST.cone, hold_out: H},
+    monitoring: {frequency: "monthly, on the last trading day", report: ["exposure today", "live return vs buy-and-hold since start", "live drawdown vs the cone's bad case", "inside or outside the cone"],
+      kill_and_review_rules: kill, human_approval_required: true}};
+}
+function charterText(c) { const e = c.evidence, s = e.in_sample || {}; const L = [];
+  L.push("STRATEGY CHARTER  (DIS Session 7, educational, not investment advice)", `Written ${c.written_at.slice(0, 10)} · study #${c.study_number}`, "");
+  if (c.preregistration) { L.push(`Hypothesis: ${c.preregistration.hypothesis}`, `Why it should work: ${c.preregistration.why}`, `I abandon it if: ${c.preregistration.abandon || "(not written)"}`, `Pre-registered: ${c.preregistration.locked_at}`, ""); }
+  else L.push("WARNING: no pre-registration was locked before testing.", "");
+  L.push(`Rule: ${c.rule.plain_english}`, `Costs ${c.rule.cost_bps_one_way} bps one-way · timing lag ${c.rule.timing_lag_days} day(s)`, "");
+  L.push(`In-sample ${s.start} → ${s.end}: CAGR ${pct(s.cagr)} · Sharpe ${num(s.sharpe)} · worst loss ${pct(s.maxdd, 0)} (buy & hold ${pct(s.buy_and_hold && s.buy_and_hold.cagr)} · ${num(s.buy_and_hold && s.buy_and_hold.sharpe)} · ${pct(s.buy_and_hold && s.buy_and_hold.maxdd, 0)})`);
+  L.push(`Tries counted: ${e.tries_counted} · luck hurdle ${num(e.luck_hurdle_sharpe)} · PSR ${pct(e.psr, 0)} · DSR ${pct(e.dsr, 0)}`);
+  if (e.neighbourhood) L.push(`Neighbourhood: ${e.neighbourhood.cells} cells, Sharpe ${num(e.neighbourhood.min)} to ${num(e.neighbourhood.max)} (median ${num(e.neighbourhood.median)}); ${pct(e.neighbourhood.share_above_bh, 0)} beat buy & hold`);
+  if (e.monkeys) L.push(`Better than luck: beats ${pct(e.monkeys.beat_return, 0)} of monkeys on return, ${pct(e.monkeys.beat_worst_loss, 0)} on worst loss`);
+  if (e.survival_10y) { const v = e.survival_10y; L.push(`Next 10 years (resampled): median CAGR ${pct(v.median_cagr_10y)}, bad case ${pct(v.p5_cagr_10y)}; worst loss typical ${pct(v.median_max_drawdown, 0)}, bad case ${pct(v.p5_max_drawdown, 0)}; trailing B&H after 5y ${pct(v.p_behind_bh[5], 0)}`); }
+  if (e.hold_out) { const h = e.hold_out; L.push(`Hold-out ${h.start} → ${h.end} (opened once, ${h.opened_at.slice(0, 10)}): CAGR ${pct(h.stats.cagr)} · Sharpe ${num(h.stats.sharpe)} · worst loss ${pct(h.stats.maxdd, 0)} vs B&H ${pct(h.bh.cagr)} · ${num(h.bh.sharpe)} · ${pct(h.bh.maxdd, 0)}; ${h.inside_cone ? "inside" : "OUTSIDE"} the cone`); }
+  else L.push("Hold-out: not opened.");
+  L.push("", "Monitoring (monthly, human approval required):"); c.monitoring.kill_and_review_rules.forEach(k => L.push(" - " + k.rule));
+  L.push("", "Verdict (write yourselves): ______  €100k of our own money: yes / no / partly, because ______"); return L.join("\n"); }
+$("btnCharter").onclick = () => { if (!ST.last) { alert("Run a rule first."); return; } const c = charter(); $("charter").textContent = charterText(c) + "\n\n" + JSON.stringify(c, null, 1); };
+function dl(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); }
+$("btnDl").onclick = () => { if (!ST.last) return; dl("strategy_charter.json", JSON.stringify(charter(), null, 1), "application/json"); };
+$("btnDlTxt").onclick = () => { if (!ST.last) return; dl("strategy_charter.txt", charterText(charter()), "text/plain"); };
+$("btnReset").onclick = () => { if (!confirm("Start a new study? Your tries, pre-registration and hold-out are cleared. The study counter goes up by one: say in your memo how many studies you ran.")) return;
+  ST = {study: (ST.study || 1) + 1, trials: [], pre: null, holdout: null, last: null}; save(); location.reload(); };
+
+// ------------------------------------------------------------------ restore
+function restore() {
+  if (ST.pre) { $("pHyp").value = ST.pre.hypothesis; $("pWhy").value = ST.pre.why; $("pKill").value = ST.pre.abandon; $("pAsset").value = ST.pre.asset; $("pSplit").value = ST.pre.split;
+    ["pHyp", "pWhy", "pKill", "pAsset", "pSplit", "btnLock"].forEach(i => $(i).disabled = true); $("preBadge").textContent = `locked ${ST.pre.locked_at.slice(0, 16).replace("T", " ")} · ${ST.pre.asset} · in-sample to ${ST.pre.split}`; $("preBadge").className = "badge ok"; }
+  $("trialBadge").textContent = `tries: ${ST.trials.length}` + (ST.study > 1 ? ` · study #${ST.study}` : ""); logTable();
+  if (ST.holdout) { $("hoBadge").textContent = `opened ${ST.holdout.opened_at.slice(0, 16).replace("T", " ")}`; $("hoBadge").className = "badge red"; $("btnHold").disabled = true; showHold(); }
+}
+["btnNeigh", "btnCost", "btnMonkey", "btnCone"].forEach(i => $(i).disabled = true);
+loadUrl();
+</script>
+</body>
+</html>
