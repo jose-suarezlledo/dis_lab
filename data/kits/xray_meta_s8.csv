@@ -1,0 +1,32 @@
+key,yahoo_id,name,group,role,share_class_currency,first_date
+AZVALOR,0P00016YQ5.F,azValor Internacional,Spanish value,fund,EUR,2018-01-05
+COBAS,0P00019W2R.F,Cobas Internacional (C),Spanish value,fund,EUR,2018-01-05
+BESTINVER,0P00000P2M.F,Bestinver Internacional,Spanish value,fund,EUR,2018-01-05
+MAGALLANES,0P0001572X.F,Magallanes European Equity (M),Spanish value,fund,EUR,2018-01-05
+HOROS,0P0001DFE8.F,Horos Value Internacional,Spanish value,fund,EUR,2018-05-25
+TRUEVALUE,0P00011MD7.F,True Value,Spanish value,fund,EUR,2018-01-05
+AVANTAGE,0P00013TV9.F,Avantage Fund (A),Spanish value,fund,EUR,2018-01-05
+HAMCO,0P0001YE64.F,Hamco Global Value (I),Spanish value,fund,EUR,2025-12-05
+TERCIO,0P0001OR4G.F,Cinvest Tercio Capital (A),Spanish value,fund,EUR,2022-03-25
+PERMANENTE,0P0001BODO.F,MyInvestor Cartera Permanente,Spanish multi-asset,fund,EUR,2018-01-05
+FUNDSMITH,0P0000WEK5.F,Fundsmith Equity (T EUR),Famous global,fund,EUR,2022-03-11
+LINDSELL,0P0001CKME.F,Lindsell Train Global Equity (E EUR),Famous global,fund,EUR,2018-01-05
+SEILERN,0P0000GACH.F,Seilern World Growth (EUR),Famous global,fund,EUR,2018-01-05
+CONTRAFUND,FCNTX,Fidelity Contrafund,Famous global,fund,USD,2015-01-02
+DODGECOX,DODGX,Dodge & Cox Stock,Famous global,fund,USD,2015-01-02
+IWDA,IWDA.AS,iShares Core MSCI World (benchmark),ETF,block,EUR,2015-01-02
+SP500,SXR8.DE,iShares Core S&P 500,ETF,block,EUR,2015-01-02
+EUROPE,EXSA.DE,iShares STOXX Europe 600,ETF,block,EUR,2015-01-02
+EUSMALLVAL,ZPRX.DE,SPDR MSCI Europe Small Cap Value Weighted,ETF,block,EUR,2015-02-20
+WVALUE,IWVL.L,iShares MSCI World Value Factor,ETF,block,USD,2015-01-02
+WQUALITY,IWQU.L,iShares MSCI World Quality Factor,ETF,block,USD,2015-01-02
+EM,IS3N.DE,iShares Core MSCI EM IMI,ETF,block,EUR,2015-01-02
+EUROGOV,EUNH.DE,iShares Core Euro Government Bond,ETF,block,EUR,2015-01-02
+GOLD,4GLD.DE,Xetra-Gold,ETF,block,EUR,2015-01-02
+CASH,XEON.DE,Xtrackers EUR Overnight Rate,ETF,block,EUR,2015-01-02
+D_UST,IEF,US Treasuries 7-10y (rates),Driver,driver,USD,2015-01-02
+D_HY,HYG,US high yield (credit),Driver,driver,USD,2015-01-02
+D_VAL,IVE,S&P 500 Value,Driver,driver,USD,2015-01-02
+D_GRO,IVW,S&P 500 Growth,Driver,driver,USD,2015-01-02
+D_COMM,DBC,Commodities (oil-heavy),Driver,driver,USD,2015-01-02
+D_EURUSD,FRED DEXUSEU,US dollars per euro,Driver,driver,,2015-01-02

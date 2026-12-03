@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fund X-ray · DIS Session 8</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { --red:#e30613; --ink:#141313; --mid:#5f5f5f; --line:#d9d9d9; --panel:#f6f6f6; --ok:#1a7f37; --warn:#b35c00; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: var(--ink); margin: 0; background: #fff; }
+  header { padding: 18px 24px 10px; border-bottom: 3px solid var(--red); }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 4px 0 0; color: var(--mid); font-size: 13px; }
+  main { padding: 12px 24px 40px; max-width: 1280px; }
+  section { border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 14px 0; }
+  section h2 { margin: 0 0 4px; font-size: 18px; }
+  section h2 .n { color: var(--red); margin-right: 6px; }
+  .why { color: var(--mid); font-size: 13px; margin: 0 0 10px; }
+  label { font-size: 13px; display: block; margin: 6px 0 2px; }
+  input, select, textarea { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid #bbb; border-radius: 4px; }
+  textarea { width: 100%; height: 90px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 4px; border: 1px solid var(--ink); background: #fff; cursor: pointer; margin: 6px 6px 0 0; }
+  button.primary { background: var(--ink); color: #fff; }
+  button.tab.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .funds { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; font-size: 13px; }
+  .funds .f { display: flex; align-items: center; gap: 6px; }
+  .funds input[type=number] { width: 62px; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .kpi { background: var(--panel); border-radius: 6px; padding: 8px 12px; min-width: 130px; }
+  .kpi .v { font-size: 20px; font-weight: bold; }
+  .kpi .l { font-size: 11px; color: var(--mid); }
+  table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  td.flag { color: var(--red); font-weight: bold; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--panel); margin-left: 8px; }
+  .badge.red { background: #fde2e2; color: var(--red); } .badge.ok { background: #dff3e4; color: var(--ok); }
+  .note { font-size: 12px; color: var(--mid); }
+  .rule { background: var(--panel); border-left: 4px solid var(--ink); padding: 6px 10px; font-size: 12.5px; margin: 6px 0 10px; }
+  .light { display: inline-block; width: 14px; height: 14px; border-radius: 7px; margin-right: 8px; vertical-align: middle; }
+  .g { background: var(--ok); } .a { background: #e0a100; } .r { background: var(--red); } .x { background: #bbb; }
+  pre { background: var(--panel); padding: 10px; font-size: 11px; white-space: pre-wrap; max-height: 320px; overflow: auto; }
+  .plot { width: 100%; height: 380px; }
+  .tabpane { display: none; } .tabpane.on { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fund X-ray <span style="color:var(--red)">·</span> what is your portfolio hiding from you?</h1>
+  <p>DIS Session 8 · Seven checks used by professional fund selectors, on weekly returns in EUR. Educational tool, not investment advice.
+     Your choices stay in this browser.</p>
+</header>
+<main>
+
+<section>
+  <h2><span class="n">00</span>Data and portfolio</h2>
+  <p class="why">Weekly Friday prices in EUR (dividends reinvested), each series starting at 100 when it launches, from the course repository.
+    Or load your own CSV with the same layout (first column <code>date</code>).</p>
+  <div class="row">
+    <div><label>Data</label><span id="dataStatus" class="badge">loading…</span></div>
+    <div><label>Your own CSV</label><input type="file" id="file" accept=".csv"></div>
+    <div><label>Benchmark</label><select id="bench"></select></div>
+    <div><label>Returns after (start)</label><input type="date" id="start" value="2018-05-25"></div>
+    <div><label>Up to (end)</label><input type="date" id="end"></div>
+    <div><label>Split date (copy fitted before, tested after)</label><input type="date" id="split" value="2022-12-30"></div>
+  </div>
+  <label style="margin-top:10px">Funds in your portfolio and weights (%; they are rescaled to 100)</label>
+  <div id="funds" class="funds"></div>
+  <button class="primary" id="run">Run the X-ray</button>
+  <span id="runStatus" class="note"></span>
+</section>
+
+<div class="row" id="tabs" style="margin-top:6px"></div>
+
+<div id="t_summary" class="tabpane on"><section>
+  <h2><span class="n">01–02</span>Summary: return, risk, and is it really active?</h2>
+  <div class="rule">Rule: weekly returns on the dates all your funds have a price; portfolio rebalanced to your weights at the start of each calendar year.
+    CAGR uses calendar days / 365.25; volatility = standard deviation of weekly returns × √52; worst fall = max drawdown of the value path.
+    Red flag: correlation with the benchmark above 0.9 (moves like the index; if it charges like an active fund, it may be a closet indexer).</div>
+  <div class="kpis" id="kpis"></div>
+  <div id="growth" class="plot"></div>
+  <div id="summaryTable"></div>
+</section></div>
+
+<div id="t_corr" class="tabpane"><section>
+  <h2><span class="n">05</span>Correlation map and independent bets</h2>
+  <div class="rule">Rule: correlations of weekly returns (never prices). Funds that move together are placed next to each other (average-linkage clusters).
+    Independent bets: principal components of the correlation matrix; how many explain 90% of the moves, and an "effective number of bets" = exp(entropy of the explained shares).</div>
+  <div class="kpis" id="pcaKpis"></div>
+  <div id="corrMap" class="plot" style="height:520px"></div>
+  <div id="pcaBar" class="plot" style="height:300px"></div>
+</section></div>
+
+<div id="t_copy" class="tabpane"><section>
+  <h2><span class="n">03</span>The cheap copy of each fund</h2>
+  <div class="rule">Rule (returns-based style analysis, Sharpe 1992): long-only weights that sum to 100% across cheap ETFs (S&P 500, Europe 600, Europe small value, World value,
+    World quality, Emerging, Euro government bonds, Gold, Cash) that best track the fund (least squares), fitted ONLY on weeks before the split date.
+    After the split we hold that copy, rebalanced weekly, charging 0.20% a year, and compare it with the fund.</div>
+  <div id="copyTable"></div>
+  <div id="copyBar" class="plot" style="height:420px"></div>
+</section></div>
+
+<div id="t_drivers" class="tabpane"><section>
+  <h2><span class="n">07a</span>Macro drivers</h2>
+  <div class="rule">Rule: regress weekly returns on six drivers at once, all standardised (a beta of 0.3 = a one-standard-deviation move in the driver comes with a
+    0.3-standard-deviation move in the fund). Equity market = MSCI World ETF (EUR); Rates = US Treasuries 7–10y (bonds up = yields down); Credit = US high yield minus Treasuries;
+    Value vs growth = S&P 500 Value minus Growth; Commodities = DBC (oil-heavy); Euro vs dollar = weekly change in dollars per euro. Grey cells: |t-stat| below 2 (not distinguishable from noise).</div>
+  <div id="drvFunds" class="plot" style="height:520px"></div>
+  <label>Year by year for</label><select id="drvPick"></select>
+  <div id="drvYears" class="plot" style="height:360px"></div>
+</section></div>
+
+<div id="t_years" class="tabpane"><section>
+  <h2><span class="n">07b</span>Year by year: who adds return, who adds risk</h2>
+  <div class="rule">Rule: weights reset at the start of each calendar year and drift within it. Return contribution = start-of-year weight × the fund's return that year (they add up to the portfolio's return).
+    Risk share = weight × covariance of the fund with the portfolio ÷ portfolio variance, with start-of-year weights (they add up to about 100%; weights drift within the year). Spread = fund minus benchmark that year.</div>
+  <div id="yrRet" class="plot" style="height:480px"></div>
+  <div id="yrContrib" class="plot" style="height:480px"></div>
+  <div id="yrRisk" class="plot" style="height:480px"></div>
+  <div id="yrSpread" class="plot" style="height:480px"></div>
+</section></div>
+
+<div id="t_checks" class="tabpane"><section>
+  <h2><span class="n">01–07</span>The seven checks</h2>
+  <p class="why">Type each fund's ongoing charge (from its factsheet / KID) and your overlap finding; the lights update.</p>
+  <div id="costInputs" class="funds"></div>
+  <div class="row"><div><label>Check 4: shared names among your funds' top-10 holdings (look at the factsheets)</label>
+    <select id="overlap"><option value="">not checked yet</option><option value="g">none or 1–2</option><option value="a">3–5</option><option value="r">6 or more</option></select></div></div>
+  <button class="primary" id="recheck">Update the lights</button>
+  <div id="checks"></div>
+</section></div>
+
+<div id="t_card" class="tabpane"><section>
+  <h2><span class="n">08</span>Portfolio card</h2>
+  <p class="why">Your decision, written down: what you hold, what each fund really is, the evidence, and what makes you review it. Keep it; the agent in the last session can read it.</p>
+  <div class="row">
+    <div><label>Core in index funds (%)</label><input type="number" id="core" value="70" min="0" max="100"></div>
+    <div style="flex:1"><label>Satellites kept and why</label><input type="text" id="sats" style="width:100%" placeholder="e.g. Cobas: a different bet (Europe small value), costs 1.75%, review if it trails its copy 3 years"></div>
+    <div><label>Next review</label><input type="date" id="nextReview"></div>
+  </div>
+  <label>Review triggers (edit)</label>
+  <textarea id="triggers">- the ongoing charge rises
+- the lead manager leaves
+- the fund trails its cheap copy for 3 calendar years in a row
+- correlation with the index goes above 0.9 (closet indexer)
+- a new macro driver appears (|t| above 2 for two years running)
+- the fund changes style (its copy changes by more than 30 points)</textarea>
+  <button class="primary" id="cardBtn">Download the portfolio card (JSON)</button>
+  <pre id="cardPreview"></pre>
+</section></div>
+
+<div id="t_how" class="tabpane"><section>
+  <h2><span class="n">?</span>How this works</h2>
+  <p class="why">Everything runs in your browser. The math mirrors the course engine (dis_lab/engine/xray.py and metrics.py):
+    weekly returns on common dates, CAGR by calendar days, volatility ×√52, correlation on returns, PCA on the correlation matrix, long-only least-squares copy
+    (projected gradient on the simplex), standardised OLS betas with t-stats, contributions with start-of-year weights.</p>
+  <p class="why"><b>What could be wrong here?</b> Correlating prices instead of returns · flat pre-launch prices · daily NAVs struck at different hours (we use weekly) ·
+    mixed currencies (the kit is all EUR) · choosing funds to drop on the same years you evaluate (use the split) · dropping the "least important" fund in a PCA, which is often the diversifier ·
+    reading one noisy year as a driver (52 points: look at the t-stat).</p>
+  <p class="note">Sources: NAVs from Yahoo Finance (Morningstar ids); macro drivers from US-listed ETFs and FRED (DEXUSEU). Past performance does not predict future returns.
+    Educational tool, not investment advice.</p>
+  <pre id="selftest"></pre>
+</section></div>
+
+</main>
+<script>
+const KIT_URL = "https://raw.githubusercontent.com/jose-suarezlledo/dis_lab/main/data/kits/xray_data_s8.csv";
+const META_URL = "https://raw.githubusercontent.com/jose-suarezlledo/dis_lab/main/data/kits/xray_meta_s8.csv";
+const CASE = ["AZVALOR","COBAS","BESTINVER","MAGALLANES","HOROS","TRUEVALUE","AVANTAGE","PERMANENTE","LINDSELL","SEILERN","CONTRAFUND","DODGECOX"];
+const BLOCKS = ["SP500","EUROPE","EUSMALLVAL","WVALUE","WQUALITY","EM","EUROGOV","GOLD","CASH"];
+const BLOCK_NAME = {SP500:"S&P 500",EUROPE:"Europe 600",EUSMALLVAL:"Europe small value",WVALUE:"World value",WQUALITY:"World quality",EM:"Emerging",EUROGOV:"Euro gov. bonds",GOLD:"Gold",CASH:"Cash"};
+const SHORT = {AZVALOR:"azValor Int.",COBAS:"Cobas Int.",BESTINVER:"Bestinver Int.",MAGALLANES:"Magallanes Eur.",HOROS:"Horos Value Int.",TRUEVALUE:"True Value",
+  AVANTAGE:"Avantage",PERMANENTE:"MyInv. Cartera Perm.",LINDSELL:"Lindsell Train Gl.",SEILERN:"Seilern World Gr.",CONTRAFUND:"Fidelity Contrafund",DODGECOX:"Dodge & Cox Stock",
+  FUNDSMITH:"Fundsmith Equity",TERCIO:"Tercio Capital",HAMCO:"Hamco Global Value",IWDA:"MSCI World ETF"};
+const DRIVERS = ["Equity market","Rates (bonds up)","Credit","Value vs growth","Commodities/oil","Euro vs dollar"];
+const $ = id => document.getElementById(id);
+const pct = (v, d=1) => (v==null||!isFinite(v)) ? "–" : (v*100).toFixed(d) + "%";
+const num = (v, d=2) => (v==null||!isFinite(v)) ? "–" : v.toFixed(d);
+let K = null, META = {}, RES = null;
+
+// ---------------------------------------------------------------- data
+function parseCSV(txt) {
+  const lines = txt.trim().split(/\r?\n/); const head = lines[0].split(",");
+  const cols = {}; head.slice(1).forEach(h => cols[h] = []); const dates = [];
+  for (let i = 1; i < lines.length; i++) {
+    const p = lines[i].split(","); dates.push(p[0]);
+    head.slice(1).forEach((h, j) => { const v = p[j+1]; cols[h].push(v === undefined || v === "" ? NaN : +v); });
+  }
+  return {dates, cols, names: head.slice(1)};
+}
+function parseMeta(txt) {
+  const lines = txt.trim().split(/\r?\n/); const head = lines[0].split(","); const out = {};
+  for (let i = 1; i < lines.length; i++) { const p = splitQ(lines[i]); const o = {}; head.forEach((h, j) => o[h] = p[j]); out[o.key] = o; }
+  return out;
+}
+function splitQ(line) { const out = []; let cur = "", q = false;
+  for (const ch of line) { if (ch === '"') q = !q; else if (ch === "," && !q) { out.push(cur); cur = ""; } else cur += ch; }
+  out.push(cur); return out; }
+const label = k => SHORT[k] || (META[k] && META[k].name) || k;
+function rets(arr) { const r = [NaN]; for (let i = 1; i < arr.length; i++) { const a = arr[i-1], b = arr[i]; r.push(isFinite(a) && isFinite(b) ? b/a - 1 : NaN); } return r; }
+
+async function load() {
+  const qs = new URLSearchParams(location.search);
+  const ku = qs.get("kit") || KIT_URL, mu = qs.get("meta") || META_URL;
+  try { const r = await fetch(mu); if (r.ok) META = parseMeta(await r.text()); } catch (e) {}
+  let txt = null;
+  try { const r = await fetch(ku); if (!r.ok) throw new Error(r.status); txt = await r.text(); }
+  catch (e) { $("dataStatus").textContent = "could not fetch (" + e.message + "): use the file picker"; $("dataStatus").className = "badge red"; return; }
+  try { ready(parseCSV(txt), "course data"); }
+  catch (e) { $("runStatus").textContent = "error: " + e.message; console.error(e); }
+}
+$("file").addEventListener("change", ev => { const f = ev.target.files[0]; if (!f) return; const rd = new FileReader();
+  rd.onload = () => ready(parseCSV(rd.result), f.name); rd.readAsText(f); });
+
+function ready(k, src) {
+  K = k; K.ret = {}; K.names.forEach(n => K.ret[n] = rets(K.cols[n]));
+  $("dataStatus").textContent = `${src}: ${K.dates.length} weeks, ${K.dates[0]} → ${K.dates[K.dates.length-1]}`; $("dataStatus").className = "badge ok";
+  $("end").value = K.dates[K.dates.length-1];
+  const funds = K.names.filter(n => !n.startsWith("D_") && !BLOCKS.includes(n));
+  $("bench").innerHTML = K.names.filter(n => !n.startsWith("D_")).map(n => `<option value="${n}" ${n==="IWDA"?"selected":""}>${label(n)}</option>`).join("");
+  $("funds").innerHTML = funds.filter(n => n !== "IWDA").map(n => {
+    const on = CASE.includes(n) || (!K.names.includes("AZVALOR")); const first = K.dates[K.cols[n].findIndex(v => isFinite(v))];
+    return `<div class="f"><input type="checkbox" id="c_${n}" ${on?"checked":""}><input type="number" id="w_${n}" value="1" min="0" step="0.5"><span>${label(n)} <span class="note">from ${first||"–"}</span></span></div>`; }).join("");
+  run();
+}
+
+// ---------------------------------------------------------------- math
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v-m)**2, 0) / (a.length - 1)); };
+const cov = (a, b) => { const ma = mean(a), mb = mean(b); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i]-ma)*(b[i]-mb); return s / (a.length - 1); };
+const corr = (a, b) => cov(a, b) / (sd(a) * sd(b));
+const days = (d0, d1) => (Date.parse(d1) - Date.parse(d0)) / 86400000;
+const navOf = r => { let v = 1; return r.map(x => v *= (1 + x)); };
+function cagrNav(nav, dates) { const y = days(dates[0], dates[dates.length-1]) / 365.25; return Math.pow(nav[nav.length-1] / nav[0], 1/y) - 1; }
+function maxDD(nav) { let pk = -Infinity, dd = 0; nav.forEach(v => { pk = Math.max(pk, v); dd = Math.min(dd, v/pk - 1); }); return dd; }
+// metrics like engine.metrics on a NAV built from returns r on dates d: vol/corr/te/beta use the NAV's own returns (r[1:])
+function stats(r, d, rb) {
+  const nav = navOf(r), r1 = r.slice(1), b1 = rb.slice(1);
+  const diff = r1.map((v, i) => v - b1[i]);
+  return {cagr: cagrNav(nav, d), vol: sd(r1)*Math.sqrt(52), maxdd: maxDD(nav), corr: corr(r1, b1), te: sd(diff)*Math.sqrt(52), beta: cov(r1, b1)/cov(b1, b1), nav};
+}
+function jacobi(A) { // symmetric eigen-decomposition
+  const n = A.length; const a = A.map(r => r.slice()); const V = a.map((r, i) => r.map((_, j) => i === j ? 1 : 0));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i+1; j < n; j++) off += a[i][j]**2;
+    if (off < 1e-22) break;
+    for (let p = 0; p < n; p++) for (let q = p+1; q < n; q++) {
+      if (Math.abs(a[p][q]) < 1e-15) continue;
+      const th = (a[q][q] - a[p][p]) / (2*a[p][q]); const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th*th + 1));
+      const c = 1/Math.sqrt(t*t + 1), s = t*c;
+      for (let k = 0; k < n; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c*akp - s*akq; a[k][q] = s*akp + c*akq; }
+      for (let k = 0; k < n; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c*apk - s*aqk; a[q][k] = s*apk + c*aqk; }
+      for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c*vkp - s*vkq; V[k][q] = s*vkp + c*vkq; }
+    }
+  }
+  return {vals: a.map((r, i) => r[i]), vecs: V};
+}
+function corrMatrix(cols) { return cols.map(a => cols.map(b => corr(a, b))); }
+function pcaBets(cols) {
+  const {vals} = jacobi(corrMatrix(cols)); const v = vals.slice().sort((x, y) => y - x); const tot = v.reduce((s, x) => s + x, 0);
+  const ex = v.map(x => x / tot); let c = 0; const cum = ex.map(x => c += x);
+  let n90 = cum.findIndex(x => x >= 0.90) + 1; if (n90 === 0) n90 = ex.length;
+  const p = ex.filter(x => x > 0); const enb = Math.exp(-p.reduce((s, x) => s + x*Math.log(x), 0));
+  return {ex, cum, n90, enb};
+}
+function clusterOrder(keys, C) {
+  let cl = keys.map((_, i) => [i]);
+  while (cl.length > 1) {
+    let best = null;
+    for (let i = 0; i < cl.length; i++) for (let j = i+1; j < cl.length; j++) {
+      let s = 0, n = 0; cl[i].forEach(a => cl[j].forEach(b => { s += 1 - C[a][b]; n++; })); const dist = s / n;
+      if (best === null || dist < best[0]) best = [dist, i, j];
+    }
+    cl[best[1]] = cl[best[1]].concat(cl[best[2]]); cl.splice(best[2], 1);
+  }
+  return cl[0];
+}
+function projSimplex(v) {
+  const u = v.slice().sort((a, b) => b - a); let css = 0, rho = 0, cs = 0;
+  for (let i = 0; i < u.length; i++) { css += u[i]; if (u[i]*(i+1) > css - 1) { rho = i; cs = css; } }
+  const th = (cs - 1) / (rho + 1); return v.map(x => Math.max(x - th, 0));
+}
+function styleWeights(y, X) { // X: rows of n blocks
+  const n = X[0].length; let w = Array(n).fill(1/n);
+  // Lipschitz: largest eigenvalue of X'X
+  const XtX = Array.from({length: n}, (_, i) => Array.from({length: n}, (_, j) => X.reduce((s, r) => s + r[i]*r[j], 0)));
+  const L = Math.max(...jacobi(XtX).vals); const step = 1 / L;
+  for (let it = 0; it < 5000; it++) {
+    const res = X.map((r, k) => r.reduce((s, x, i) => s + x*w[i], 0) - y[k]);
+    const g = w.map((_, i) => X.reduce((s, r, k) => s + r[i]*res[k], 0));
+    w = projSimplex(w.map((x, i) => x - step*g[i]));
+  }
+  return w;
+}
+function inv(M) { const n = M.length; const A = M.map((r, i) => r.concat(Array.from({length: n}, (_, j) => i === j ? 1 : 0)));
+  for (let c = 0; c < n; c++) { let p = c; for (let r = c+1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; const d = A[c][c]; if (Math.abs(d) < 1e-14) return null;
+    for (let j = 0; j < 2*n; j++) A[c][j] /= d;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; for (let j = 0; j < 2*n; j++) A[r][j] -= f*A[c][j]; } }
+  return A.map(r => r.slice(n)); }
+function stdOLS(y, Xcols) {
+  const n = y.length, k = Xcols.length; const zs = a => { const m = mean(a), s = sd(a); return a.map(v => (v - m) / s); };
+  const ys = zs(y), Xs = Xcols.map(zs); const Xc = Array.from({length: n}, (_, i) => [1].concat(Xs.map(c => c[i])));
+  const XtX = Array.from({length: k+1}, (_, a) => Array.from({length: k+1}, (_, b) => Xc.reduce((s, r) => s + r[a]*r[b], 0)));
+  const Iv = inv(XtX); if (!Iv) return null;
+  const Xty = Array.from({length: k+1}, (_, a) => Xc.reduce((s, r, i) => s + r[a]*ys[i], 0));
+  const b = Iv.map(r => r.reduce((s, x, j) => s + x*Xty[j], 0));
+  const res = ys.map((v, i) => v - Xc[i].reduce((s, x, j) => s + x*b[j], 0)); const rss = res.reduce((s, x) => s + x*x, 0);
+  const s2 = rss / Math.max(n - (k+1), 1); const t = b.map((x, j) => x / Math.sqrt(s2*Iv[j][j]));
+  return {beta: b.slice(1), t: t.slice(1), r2: 1 - rss / ys.reduce((s, x) => s + x*x, 0)};
+}
+// portfolio rebalanced to w at each calendar-year start (engine: yearly_contribution / ew_nav)
+function portfolio(keys, w, R, d) {
+  const out = [], yc = {ret: {}, risk: {}, port: {}}; let i = 0;
+  while (i < d.length) {
+    const y = d[i].slice(0, 4); let j = i; while (j < d.length && d[j].slice(0, 4) === y) j++;
+    const growth = keys.map(() => 1), pv = [], pr = [];
+    const g = keys.map(k => R[k].slice(i, j));
+    for (let t = 0; t < j - i; t++) { keys.forEach((k, a) => growth[a] *= 1 + g[a][t]); pv.push(growth.reduce((s, x, a) => s + x*w[a], 0)); }
+    pv.forEach((v, t) => pr.push(t === 0 ? v - 1 : v / pv[t-1] - 1)); pr.forEach(x => out.push(x));
+    yc.port[y] = pv[pv.length-1] - 1; yc.ret[y] = {}; yc.risk[y] = {};
+    const vp = cov(pr, pr);
+    keys.forEach((k, a) => { yc.ret[y][k] = w[a] * (growth[a] - 1); yc.risk[y][k] = pr.length > 2 ? w[a] * cov(g[a], pr) / vp : NaN; });
+    i = j;
+  }
+  return {r: out, yc};
+}
+
+// ---------------------------------------------------------------- run
+function run() {
+  if (!K) return;
+  const bench = $("bench").value, start = $("start").value, end = $("end").value, split = $("split").value;
+  const keys = K.names.filter(n => $("c_" + n) && $("c_" + n).checked && n !== bench);
+  if (keys.length < 2) { $("runStatus").textContent = "pick at least two funds"; return; }
+  let w = keys.map(k => Math.max(+$("w_" + k).value || 0, 0)); const ws = w.reduce((s, x) => s + x, 0); w = w.map(x => x / ws);
+  // window: returns dated after `start`, up to `end`
+  const idxWin = K.dates.map((d, i) => i).filter(i => K.dates[i] > start && K.dates[i] <= end);
+  const idx = idxWin.filter(i => keys.every(k => isFinite(K.ret[k][i])) && isFinite(K.ret[bench][i]));
+  const d = idx.map(i => K.dates[i]); const R = {}; keys.concat([bench]).forEach(k => R[k] = idx.map(i => K.ret[k][i]));
+  const rb = R[bench];
+  const P = portfolio(keys, w, R, d);
+  const rows = {}; keys.forEach(k => rows[k] = stats(R[k], d, rb)); rows.PORTFOLIO = stats(P.r, d, rb); rows[bench] = stats(rb, d, rb);
+  // correlation and PCA
+  const C = corrMatrix(keys.map(k => R[k])); const order = clusterOrder(keys, C); const pca = pcaBets(keys.map(k => R[k]));
+  // copies: each fund on its own dates in the window (engine clone_test)
+  const copies = {};
+  keys.forEach(k => {
+    const ii = idxWin.filter(i => isFinite(K.ret[k][i]) && BLOCKS.every(b => isFinite(K.ret[b][i])));
+    const before = ii.filter(i => K.dates[i] <= split), after = ii.filter(i => K.dates[i] >= split).slice(1);
+    if (before.length < 52 || after.length < 26) { copies[k] = null; return; }
+    const y = before.map(i => K.ret[k][i]), X = before.map(i => BLOCKS.map(b => K.ret[b][i]));
+    const wt = styleWeights(y, X);
+    const fit = X.map(r => r.reduce((s, x, a) => s + x*wt[a], 0)); const res = y.map((v, t) => v - fit[t]);
+    const r2 = 1 - cov(res, res) / cov(y, y);
+    const fo = after.map(i => K.ret[k][i]), co = after.map(i => BLOCKS.reduce((s, b, a) => s + K.ret[b][i]*wt[a], 0) - 0.002/52);
+    const yrs = after.length / 52, prod = a => a.reduce((s, x) => s*(1+x), 1);
+    copies[k] = {w: wt, r2, fund: Math.pow(prod(fo), 1/yrs) - 1, copy: Math.pow(prod(co), 1/yrs) - 1, corr: corr(fo, co), years: yrs};
+  });
+  // drivers
+  const ri = idx; const eur = rets(K.cols.D_EURUSD);
+  const D = [ri.map(i => K.ret.IWDA[i]), ri.map(i => K.ret.D_UST[i]), ri.map(i => K.ret.D_HY[i] - K.ret.D_UST[i]),
+             ri.map(i => K.ret.D_VAL[i] - K.ret.D_GRO[i]), ri.map(i => K.ret.D_COMM[i]), ri.map(i => eur[i])];
+  const drv = {}; const series = Object.fromEntries(keys.map(k => [k, R[k]])); series.PORTFOLIO = P.r;
+  Object.entries(series).forEach(([k, y]) => {
+    const ok = y.map((v, t) => isFinite(v) && D.every(c => isFinite(c[t])));
+    const pick = a => a.filter((_, t) => ok[t]);
+    drv[k] = {full: stdOLS(pick(y), D.map(pick)), years: {}};
+    const yrs = [...new Set(d.map(x => x.slice(0, 4)))];
+    yrs.forEach(Y => { const m = d.map((x, t) => ok[t] && x.slice(0, 4) === Y); if (m.filter(Boolean).length < 40) return;
+      const sel = a => a.filter((_, t) => m[t]); drv[k].years[Y] = stdOLS(sel(y), D.map(sel)); });
+  });
+  // calendar returns and spreads vs benchmark
+  const years = [...new Set(d.map(x => x.slice(0, 4)))]; const cal = {}, spread = {};
+  keys.concat([bench]).forEach(k => { cal[k] = {}; years.forEach(Y => { const a = R[k].filter((_, t) => d[t].slice(0, 4) === Y); cal[k][Y] = a.reduce((s, x) => s*(1+x), 1) - 1; }); });
+  cal.PORTFOLIO = P.yc.port;
+  keys.forEach(k => { spread[k] = {}; years.forEach(Y => { const n = d.filter(x => x.slice(0, 4) === Y).length; if (n >= 40) spread[k][Y] = cal[k][Y] - cal[bench][Y]; }); });
+  // persistence: rank before vs after the split
+  const before = d.map(x => x <= split), cg = (k, m) => { const dd = d.filter((_, t) => m[t]), r = R[k].filter((_, t) => m[t]); return dd.length > 10 ? cagrNav(navOf(r), dd) : NaN; };
+  const pin = {}, pout = {}; keys.forEach(k => { pin[k] = cg(k, before); pout[k] = cg(k, before.map(x => !x)); });
+  RES = {keys, w, bench, d, R, rows, C, order, pca, copies, drv, cal, spread, years, yc: P.yc, pin, pout, split};
+  render();
+  $("runStatus").textContent = `${keys.length} funds · ${d.length} common weeks (${d[0]} → ${d[d.length-1]})`;
+  $("selftest").textContent = JSON.stringify({portfolio_cagr: rows.PORTFOLIO.cagr, bench_cagr: rows[bench].cagr, n90: pca.n90, effective_bets: pca.enb,
+    first_pc: pca.ex[0], weeks: d.length, start: d[0], copies_trailing: keys.filter(k => copies[k] && copies[k].fund < copies[k].copy).length,
+    azvalor_copy: copies.AZVALOR ? [copies.AZVALOR.fund, copies.AZVALOR.copy] : null,
+    port_eq_beta: drv.PORTFOLIO.full ? drv.PORTFOLIO.full.beta[0] : null, port2018: P.yc.port["2018"]});
+}
+
+// ---------------------------------------------------------------- render
+const LAY = {margin: {l: 140, r: 20, t: 36, b: 60}, font: {family: "Arial", size: 11}, paper_bgcolor: "#fff", plot_bgcolor: "#fff"};
+function heat(div, z, x, y, title, opts = {}) {
+  const text = opts.text || z.map(r => r.map(v => v == null || !isFinite(v) ? "" : (opts.fmt ? opts.fmt(v) : v.toFixed(2))));
+  Plotly.newPlot(div, [{type: "heatmap", z, x, y, text, texttemplate: "%{text}", hoverinfo: "x+y+text", colorscale: opts.cs || "RdBu", reversescale: !opts.cs,
+    zmid: opts.zmid ?? 0, zmin: opts.zmin, zmax: opts.zmax, showscale: false, xgap: 1, ygap: 1}],
+    {...LAY, title: {text: title, font: {size: 14}}, yaxis: {autorange: "reversed", automargin: true}, xaxis: {side: "top", automargin: true, type: "category"}}, {displayModeBar: false, responsive: true});
+}
+function render() {
+  const S = RES, b = S.bench, rows = S.rows;
+  $("kpis").innerHTML = [["Portfolio CAGR", pct(rows.PORTFOLIO.cagr)], [label(b) + " CAGR", pct(rows[b].cagr)], ["Portfolio worst fall", pct(rows.PORTFOLIO.maxdd, 0)],
+    [label(b) + " worst fall", pct(rows[b].maxdd, 0)], ["Correlation with " + label(b), num(rows.PORTFOLIO.corr)], ["Independent bets (90%)", S.pca.n90 + " of " + S.keys.length]]
+    .map(([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  Plotly.newPlot("growth", [{x: S.d, y: rows.PORTFOLIO.nav.map(v => v*100), name: "Your portfolio", line: {color: "#e30613", width: 2.5}},
+    {x: S.d, y: rows[b].nav.map(v => v*100), name: label(b), line: {color: "#5f5f5f", dash: "dash"}}],
+    {...LAY, margin: {l: 50, r: 20, t: 30, b: 40}, title: {text: "Growth of 100 (EUR)", font: {size: 14}}, legend: {orientation: "h"}}, {displayModeBar: false, responsive: true});
+  const all = S.keys.concat(["PORTFOLIO", b]);
+  $("summaryTable").innerHTML = `<table><tr><th>Fund</th><th>Weight</th><th>CAGR</th><th>Volatility</th><th>Worst fall</th><th>Correlation</th><th>Tracking error</th><th>Beta</th></tr>` +
+    all.map(k => { const r = rows[k], i = S.keys.indexOf(k); return `<tr><td>${k === "PORTFOLIO" ? "<b>Your portfolio</b>" : label(k)}</td><td>${i >= 0 ? pct(S.w[i], 0) : ""}</td><td>${pct(r.cagr)}</td><td>${pct(r.vol)}</td>
+      <td>${pct(r.maxdd, 0)}</td><td class="${k !== b && r.corr > 0.9 ? "flag" : ""}">${num(r.corr)}${k !== b && r.corr > 0.9 ? " ⚑" : ""}</td><td>${pct(r.te)}</td><td>${num(r.beta)}</td></tr>`; }).join("") + "</table>";
+  // correlation + PCA
+  const o = S.order, ol = o.map(i => label(S.keys[i]));
+  heat("corrMap", o.map(i => o.map(j => S.C[i][j])), ol, ol, "Correlation of weekly returns (clustered)", {cs: "Reds", zmid: undefined, zmin: 0, zmax: 1});
+  $("pcaKpis").innerHTML = [["Bets that explain 90%", S.pca.n90 + " of " + S.keys.length], ["Effective number of bets", num(S.pca.enb, 1)], ["First component explains", pct(S.pca.ex[0], 0)]]
+    .map(([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  Plotly.newPlot("pcaBar", [{type: "bar", x: S.pca.ex.map((_, i) => "PC" + (i+1)), y: S.pca.ex.map(v => v*100), name: "share", marker: {color: "#e30613"}},
+    {type: "scatter", x: S.pca.ex.map((_, i) => "PC" + (i+1)), y: S.pca.cum.map(v => v*100), name: "cumulative", line: {color: "#141313"}}],
+    {...LAY, margin: {l: 50, r: 20, t: 30, b: 40}, title: {text: "Share of the moves explained by each independent component (%)", font: {size: 14}}, shapes: [{type: "line", xref: "paper", x0: 0, x1: 1, y0: 90, y1: 90, line: {dash: "dot", color: "#999"}}]}, {displayModeBar: false, responsive: true});
+  // copies
+  const ck = S.keys.filter(k => S.copies[k]);
+  $("copyTable").innerHTML = `<table><tr><th>Fund</th><th>Copy (weights fitted before ${S.split})</th><th>Fit (R²) before</th><th>Fund after</th><th>Copy after</th><th>Fund − copy</th></tr>` +
+    ck.map(k => { const c = S.copies[k]; const mix = BLOCKS.map((bb, a) => [bb, c.w[a]]).filter(x => x[1] > 0.02).sort((x, y) => y[1] - x[1]).map(x => `${BLOCK_NAME[x[0]]} ${pct(x[1], 0)}`).join(" · ");
+      return `<tr><td>${label(k)}</td><td style="text-align:left">${mix}</td><td>${num(c.r2)}</td><td>${pct(c.fund)}</td><td>${pct(c.copy)}</td><td class="${c.fund < c.copy ? "flag" : ""}">${pct(c.fund - c.copy)}</td></tr>`; }).join("") + "</table>" +
+    `<p class="note">Annual returns after the split (${ck.length ? num(S.copies[ck[0]].years, 1) : "–"} years). ${ck.filter(k => S.copies[k].fund < S.copies[k].copy).length} of ${ck.length} funds trailed their cheap copy.</p>`;
+  Plotly.newPlot("copyBar", BLOCKS.map((bb, a) => ({type: "bar", orientation: "h", name: BLOCK_NAME[bb], y: ck.map(label), x: ck.map(k => S.copies[k].w[a]*100)})),
+    {...LAY, barmode: "stack", title: {text: "What each fund really is: its cheap-ETF copy (%)", font: {size: 14}}, yaxis: {autorange: "reversed"}, legend: {orientation: "h", y: -0.12}}, {displayModeBar: false, responsive: true});
+  // drivers
+  const dk = S.keys.concat(["PORTFOLIO"]);
+  const zf = dk.map(k => S.drv[k].full ? S.drv[k].full.beta.map((v, j) => Math.abs(S.drv[k].full.t[j]) >= 2 ? v : null) : DRIVERS.map(() => null));
+  const tf = dk.map(k => S.drv[k].full ? S.drv[k].full.beta.map((v, j) => Math.abs(S.drv[k].full.t[j]) >= 2 ? v.toFixed(2) : `(${v.toFixed(2)})`) : DRIVERS.map(() => ""));
+  heat("drvFunds", zf, DRIVERS, dk.map(k => k === "PORTFOLIO" ? "YOUR PORTFOLIO" : label(k)), "Macro drivers, whole period (standardised betas; grey = |t| < 2)", {text: tf, zmin: -1, zmax: 1});
+  $("drvPick").innerHTML = dk.map(k => `<option value="${k}">${k === "PORTFOLIO" ? "Your portfolio" : label(k)}</option>`).join(""); drawYears("PORTFOLIO");
+  // year by year
+  const yl = S.years, fl = S.keys.map(label);
+  heat("yrRet", S.keys.concat(["PORTFOLIO", S.bench]).map(k => yl.map(Y => S.cal[k][Y])), yl, fl.concat(["YOUR PORTFOLIO", label(S.bench)]), "Calendar-year returns", {fmt: v => pct(v, 0), zmin: -0.4, zmax: 0.4});
+  heat("yrContrib", S.keys.map(k => yl.map(Y => S.yc.ret[Y] ? S.yc.ret[Y][k] : null)), yl, fl, "Contribution to the portfolio's return (points)", {fmt: v => pct(v, 1), zmin: -0.04, zmax: 0.04});
+  heat("yrRisk", S.keys.map(k => yl.map(Y => S.yc.risk[Y] ? S.yc.risk[Y][k] : null)), yl, fl, "Share of the portfolio's risk (%)", {fmt: v => pct(v, 0), cs: "Blues", zmid: undefined, zmin: 0, zmax: 0.25});
+  heat("yrSpread", S.keys.map(k => yl.map(Y => S.spread[k][Y] ?? null)), yl, fl, "Return minus benchmark, per year (full years of data)", {fmt: v => pct(v, 0), zmin: -0.3, zmax: 0.3});
+  renderCosts(); renderChecks(); card();
+}
+function drawYears(k) {
+  const S = RES, yrs = Object.keys(S.drv[k].years);
+  const z = DRIVERS.map((_, j) => yrs.map(Y => { const o = S.drv[k].years[Y]; return o && Math.abs(o.t[j]) >= 2 ? o.beta[j] : null; }));
+  const t = DRIVERS.map((_, j) => yrs.map(Y => { const o = S.drv[k].years[Y]; return !o ? "" : Math.abs(o.t[j]) >= 2 ? o.beta[j].toFixed(2) : `(${o.beta[j].toFixed(2)})`; }));
+  heat("drvYears", z, yrs, DRIVERS, `Drivers per calendar year: ${k === "PORTFOLIO" ? "your portfolio" : label(k)}`, {text: t, zmin: -1, zmax: 1});
+}
+$("drvPick").addEventListener("change", e => drawYears(e.target.value));
+function renderCosts() {
+  const S = RES; $("costInputs").innerHTML = S.keys.map(k => `<div class="f"><span style="flex:1">${label(k)}</span>ongoing charge % <input type="number" id="oc_${k}" step="0.05" min="0" value="${localStorage.getItem("oc_" + k) || ""}"> ISIN <input type="text" id="isin_${k}" style="width:120px" value="${localStorage.getItem("isin_" + k) || ""}"></div>`).join("");
+}
+function light(c, title, text) { return `<div style="margin:10px 0"><span class="light ${c}"></span><b>${title}</b><div class="note" style="margin-left:22px">${text}</div></div>`; }
+function renderChecks() {
+  const S = RES; const ocs = S.keys.map(k => parseFloat(($("oc_" + k) || {}).value)); S.keys.forEach((k, i) => { if (isFinite(ocs[i])) localStorage.setItem("oc_" + k, ocs[i]); });
+  const have = ocs.every(isFinite); const avg = have ? ocs.reduce((s, x, i) => s + x*S.w[i], 0) : NaN;
+  const eur = f => Math.round(100000 * Math.pow(1.07 - f/100, 10)).toLocaleString("en"), idx = 0.2;
+  const c1 = !have ? "x" : avg < 0.5 ? "g" : avg <= 1.2 ? "a" : "r";
+  const flagged = S.keys.filter(k => S.rows[k].corr > 0.9); const pc = S.rows.PORTFOLIO.corr;
+  const c2 = flagged.length ? "r" : S.keys.some(k => S.rows[k].corr > 0.8) ? "a" : "g";
+  const ck = S.keys.filter(k => S.copies[k]), trail = ck.filter(k => S.copies[k].fund < S.copies[k].copy);
+  const sh = ck.length ? trail.length / ck.length : NaN, c3 = !ck.length ? "x" : sh > 0.5 ? "r" : sh >= 0.25 ? "a" : "g";
+  const ov = $("overlap").value || "x";
+  const n = S.keys.length, c5 = S.pca.n90 <= n/3 ? "r" : S.pca.n90 <= n/2 ? "a" : "g";
+  const ranks = o => { const s = S.keys.slice().sort((a, b) => o[b] - o[a]); return Object.fromEntries(s.map((k, i) => [k, i])); };
+  const ra = ranks(S.pin), rb2 = ranks(S.pout); const dd = S.keys.reduce((s, k) => s + (ra[k] - rb2[k])**2, 0); const rho = 1 - 6*dd/(n*(n*n - 1));
+  const c6 = rho > 0.5 ? "g" : rho >= 0 ? "a" : "r";
+  const full = S.drv.PORTFOLIO.full; const sig = full ? DRIVERS.filter((_, j) => Math.abs(full.t[j]) >= 2 && j > 0) : [];
+  const c7 = pc > 0.9 ? "r" : pc > 0.8 ? "a" : "g";
+  $("checks").innerHTML =
+    light(c1, "1 · What does it cost, all in?", have ? `Weighted ongoing charge ${avg.toFixed(2)}% a year. €100k at 7% gross for 10 years: €${eur(avg)} vs €${eur(idx)} in a 0.20% index fund. Add entry/exit and success fees from the KID.` : "Type each fund's ongoing charge above (factsheet or KID).") +
+    light(c2, "2 · Is it really active?", flagged.length ? `${flagged.map(label).join(", ")} move with the benchmark at a correlation above 0.9: if they charge like active funds, ask why.` : `No fund above 0.9 correlation with the benchmark (highest ${num(Math.max(...S.keys.map(k => S.rows[k].corr)))}).`) +
+    light(c3, "3 · What is it really? Its cheap copy", ck.length ? `${trail.length} of ${ck.length} funds trailed their cheap-ETF copy after ${S.split} (${trail.map(label).join(", ") || "none"}).` : "Not enough data before/after the split.") +
+    light(ov, "4 · Do my funds own the same stocks?", ov === "x" ? "Compare the top-10 holdings in each factsheet and set the box above." : {g: "Little overlap.", a: "Some overlap: you are paying twice for some names.", r: "Heavy overlap: several funds hold the same stocks."}[ov]) +
+    light(c5, "5 · How many real bets?", `${S.pca.n90} independent components explain 90% of the moves of your ${n} funds (effective bets ${num(S.pca.enb, 1)}; the first one alone ${pct(S.pca.ex[0], 0)}).`) +
+    light(c6, "6 · Am I chasing last year's winner?", `Rank correlation between performance before and after ${S.split}: ${num(rho)} (1 = same order, 0 = no link, negative = reversed).`) +
+    light(c7, "7 · What drives it, year by year?", `Portfolio correlation with the benchmark ${num(pc)}; drivers beyond the market with |t| ≥ 2 over the whole period: ${sig.join(", ") || "none"}. See the year-by-year tabs for who added return and who added risk.`);
+}
+$("recheck").addEventListener("click", () => { renderChecks(); card(); });
+function card() {
+  const S = RES; if (!S) return;
+  const holdings = S.keys.map((k, i) => ({fund: label(k), key: k, isin: ($("isin_" + k) || {}).value || "", weight: +S.w[i].toFixed(4),
+    ongoing_charge_pct: parseFloat(($("oc_" + k) || {}).value) || null}));
+  S.keys.forEach(k => { const v = ($("isin_" + k) || {}).value; if (v) localStorage.setItem("isin_" + k, v); });
+  const copies = Object.fromEntries(S.keys.filter(k => S.copies[k]).map(k => [label(k), {weights: Object.fromEntries(BLOCKS.map((b, a) => [BLOCK_NAME[b], +S.copies[k].w[a].toFixed(3)]).filter(x => x[1] > 0.02)), r_squared: +S.copies[k].r2.toFixed(2)}]));
+  const full = S.drv.PORTFOLIO.full;
+  const c = {card_version: 1, created: new Date().toISOString().slice(0, 10), holdings, benchmark: label(S.bench), copies,
+    evidence: {window: [S.d[0], S.d[S.d.length-1]], independent_bets_90: S.pca.n90, effective_bets: +S.pca.enb.toFixed(2), correlation_to_benchmark: +S.rows.PORTFOLIO.corr.toFixed(2),
+      portfolio_cagr: +S.rows.PORTFOLIO.cagr.toFixed(4), benchmark_cagr: +S.rows[S.bench].cagr.toFixed(4), portfolio_worst_fall: +S.rows.PORTFOLIO.maxdd.toFixed(4),
+      drivers_that_matter: full ? DRIVERS.filter((_, j) => Math.abs(full.t[j]) >= 2).map((dname, j) => dname) : [], years_reviewed: S.years},
+    core_satellite: {core_pct: +$("core").value, satellites: $("sats").value},
+    review_triggers: $("triggers").value.split("\n").map(s => s.replace(/^-\s*/, "").trim()).filter(Boolean),
+    next_review: $("nextReview").value || null, human_approval_required: true, disclaimer: "Educational, not investment advice."};
+  $("cardPreview").textContent = JSON.stringify(c, null, 1); return c;
+}
+$("cardBtn").addEventListener("click", () => { const c = card(); const blob = new Blob([JSON.stringify(c, null, 2)], {type: "application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "portfolio_card.json"; a.click(); });
+$("run").addEventListener("click", run);
+// tabs
+const TABS = [["t_summary", "Summary"], ["t_corr", "Correlation & bets"], ["t_copy", "Cheap copy"], ["t_drivers", "Macro drivers"], ["t_years", "Year by year"], ["t_checks", "The seven checks"], ["t_card", "Portfolio card"], ["t_how", "How this works"]];
+$("tabs").innerHTML = TABS.map(([id, l], i) => `<button class="tab ${i === 0 ? "on" : ""}" data-t="${id}">${l}</button>`).join("");
+document.querySelectorAll("button.tab").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll("button.tab").forEach(x => x.classList.remove("on")); btn.classList.add("on");
+  document.querySelectorAll(".tabpane").forEach(p => p.classList.remove("on")); $(btn.dataset.t).classList.add("on");
+  window.dispatchEvent(new Event("resize")); }));
+load();
+</script>
+</body>
+</html>
