@@ -237,7 +237,7 @@ function exposure(p, ds, rule, q) {
       o[i] = st; } return o; }
   if (rule === "losscut") { const o = new Array(n).fill(NaN); let base = NaN, pk = NaN, hit = false;
     for (let i = 0; i < n; i++) { if (!isFinite(base)) { if (me[i]) { base = pk = p[i]; o[i] = 1; } continue; }
-      pk = Math.max(pk, p[i]); if (!hit && p[i] < base && p[i] <= pk * (1 - q.dd)) hit = true;
+      pk = Math.max(pk, p[i]); if (!hit && p[i] <= pk * (1 - q.dd)) hit = true;
       if (me[i]) { o[i] = 1; base = pk = p[i]; hit = false; } else o[i] = hit ? 1 - q.cut : 1; } return o; }
   if (rule === "bh") return p.map(() => 1);
 }
@@ -310,7 +310,7 @@ function describe(rule, q, asset) {
     case "cross": return `Hold ${asset} while its ${q.fast}-day average is above its ${q.slow}-day average; otherwise T-bills.`;
     case "dip": return `Buy ${asset} when its ${q.rsi}-day RSI falls below ${q.entry} while it is above its 200-day average; sell when it closes above its ${q.exit}-day average; otherwise T-bills.`;
     case "stop": return `Hold ${asset}; sell after a ${pc(q.stop)} fall from the highest close since entry; buy back when it closes above its ${q.reentry}-day average.`;
-    case "losscut": return `Hold ${asset} at 100%; in a month that is losing money (below last month's final close), once it closes ${pc(q.dd)} below the month's highest close, hold only ${pc(1 - q.cut)} (the rest in T-bills) until the month ends; back to 100% at the start of the next month.`;
+    case "losscut": return `Hold ${asset} at 100%; once it closes ${pc(q.dd)} below the higher of last month's final close and this month's highest close, hold only ${pc(1 - q.cut)} (the rest in T-bills) until the month ends; back to 100% at the start of the next month.`;
     case "vol": return `Hold ${asset} at ${pc(q.target)} ÷ its ${q.lookback}-day volatility (max 100%, 10% steps), reviewed monthly; the rest in T-bills.`;
     case "trendvol": return `Trend filter (${q.window}-day, ${q.check}) times a ${pc(q.target)} volatility target; the rest in T-bills.`;
   }

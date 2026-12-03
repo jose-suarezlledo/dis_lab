@@ -19,9 +19,9 @@ The rules (plain English; parameters in brackets):
     trailing_stop  Hold the asset; sell after a fall of X% from the highest close since you
                    bought; buy back when the price closes above its 50-day average.
                    [stop, reentry_ma]
-    monthly_loss_cut  Hold 100%; in a losing month, once the price is X% below the month's
-                   high, hold only 70% (or 50%, 30%) until the month ends (Session 7; from the
-                   Session 9 drawdown-management idea). [threshold, cut]
+    monthly_loss_cut  Hold 100%; once the price is X% below the higher of last month's close and
+                   this month's high, hold only 70% (or 50%, 30%) until the month ends (Session 7;
+                   the Session 9 drawdown-management idea). [threshold, cut]
     combine()     Multiply two exposures (e.g. trend filter x vol target).
 
 Timing ("signal today, money moves from tomorrow"). An exposure dated *t* uses closing prices up
@@ -290,14 +290,14 @@ def trailing_stop(price: pd.Series, stop: float = 0.10, reentry_ma: int = 50) ->
 
 
 def monthly_loss_cut(price: pd.Series, threshold: float = 0.03, cut: float = 0.30) -> pd.Series:
-    """Hold 100%; in a month that is losing money, once the close is `threshold` (e.g. 3%) below
-    the month's highest close, hold only 1 - `cut` (e.g. 70%) until the month ends; back to 100%
-    for the next month.
+    """Hold 100%; once the within-month drawdown exceeds `threshold` (e.g. 3%), hold only
+    1 - `cut` (e.g. 70%) until the month ends; back to 100% at the start of the next month.
 
-    "The month" starts at the previous month's last close, which counts as the month's first high:
-    a month is losing while the close is below it. The cut is decided at the close that crosses
-    the threshold and, like every rule here, takes effect from the next day (lag 1). The Session 9
-    original applied it on the same day (look-ahead). The decision taken on a month's last day is
+    Within-month drawdown = close / peak - 1, where peak = the higher of last month's final close
+    and the highest close so far this month (the instructor's definition, 3 Dec 2026). The cut is
+    decided at the close that crosses the threshold and, like every rule here, takes effect from
+    the next day (lag 1). The Session 9 original applied it on the same day: that look-ahead is
+    where its edge over buy-and-hold came from. The decision taken on a month's last day is
     always 100% (a new month starts). Starts at the first month-end in the data.
     """
     if not 0 < threshold < 1:
@@ -317,7 +317,7 @@ def monthly_loss_cut(price: pd.Series, threshold: float = 0.03, cut: float = 0.3
                 out[i] = 1.0
             continue
         peak = max(peak, pv[i])
-        if not hit and pv[i] < base and pv[i] <= peak * (1 - threshold):
+        if not hit and pv[i] <= peak * (1 - threshold):
             hit = True
         if me[i]:
             out[i] = 1.0
