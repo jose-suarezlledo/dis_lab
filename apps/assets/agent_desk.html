@@ -24,7 +24,7 @@ table{border-collapse:collapse;font-size:12.5px;width:100%}th,td{border-bottom:1
 th:first-child,td:first-child{text-align:left}th{background:var(--ink);color:#fff;font-weight:normal}
 pre{background:#1d1c1c;color:#f3f2f2;padding:10px;border-radius:6px;font-size:11.5px;max-height:320px;overflow:auto;white-space:pre-wrap}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:800px){.two{grid-template-columns:1fr}}
-.small{font-size:11.5px;color:var(--mid)}.hidden{display:none}
+.small{font-size:11.5px;color:var(--mid)}.hidden{display:none!important}.kpi .badge{color:#fff;font-size:12px}
 </style>
 </head>
 <body>
@@ -268,7 +268,7 @@ function render(o){ const c = o.data_checks; let h = `<div class="kpis"><div cla
   if (o.signal && !o.signal.error) { const act = o.signal.action.startsWith("ACTION") ? "ACTION" : "HOLD";
     h += `<div class="kpi"><span>Signal for next month</span><b>${o.signal.holding_next_month || o.signal.target}</b><span class="badge ${act}">${o.signal.action}</span></div>`;
     const R = o.record, S = R.strategy, bk = Object.keys(R).find(k => k.startsWith("buy_and_hold")), B = R[bk], M = R.sixty_forty;
-    h += `<div class="kpi"><span>Loss from the peak today</span><b>${pct(S.loss_from_peak_now)}</b><span>€${R.loss_from_peak_now_eur.toLocaleString()} on €${R.money_eur.toLocaleString()}</span></div>`;
+    h += `<div class="kpi"><span>Loss from the peak today</span><b>${pct(S.loss_from_peak_now)}</b><span>${R.loss_from_peak_now_eur < 0 ? "−" : ""}€${Math.abs(R.loss_from_peak_now_eur).toLocaleString()} on €${R.money_eur.toLocaleString()}</span></div>`;
     o.stop_rules.forEach(r => h += `<div class="kpi"><span>${r.rule}</span><b><span class="badge ${r.status === "HIT" ? "HIT" : "OK"}">${r.status}</span></b><span>now ${pct(r.value)}</span></div>`);
     h += `</div><table style="margin-top:10px"><tr><th>Since ${R.start} (${R.months} months)</th><th>Growth of 100</th><th>Per year</th><th>Worst loss</th><th>Loss from peak now</th><th>Last 12 months</th><th>Last 36 months, per year</th></tr>`;
     [["Your rule", S], ["Buy and hold " + bk.slice(13), B], ["60/40 (VFINX/VBMFX)", M]].forEach(([n, x]) => h += `<tr><td>${n}</td><td>${x.growth_of_100.toFixed(1)}</td><td>${pct(x.cagr)}</td><td>${pct(x.max_drawdown, 0)}</td><td>${pct(x.loss_from_peak_now)}</td><td>${pct(x.last_12m)}</td><td>${pct(x.last_36m_per_year)}</td></tr>`);
@@ -329,6 +329,8 @@ $("btnRun").onclick = run; $("asof").onchange = run;
 document.querySelectorAll("[data-asof]").forEach(b => b.onclick = () => { if (!RAW) return; const D = data();
   $("asof").value = b.dataset.asof === "latest" ? D.dates[D.dates.length - 1] : D.dates.find(d => d.startsWith(b.dataset.asof)); run(); });
 team(); showLog();
+// #demo in the address: load the data and run the latest month straight away (for the projector)
+if (location.hash === "#demo") $("btnFetch").onclick().then(() => { if (RAW) { $("asof").value = data().dates[data().dates.length - 1]; run(); } });
 
 // ------------------------------------------------------------------ self-test (?selftest): numbers to compare with the engine
 if (location.search.includes("selftest")) (async () => { const r = await fetch(KIT); RAW = parse(await r.text()); const res = {};
