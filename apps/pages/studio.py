@@ -7,7 +7,8 @@ charter (JSON + text) that the Session 10 monitoring agent can read.
 The page is a self-contained HTML file (apps/assets/strategy_studio.html): it runs in the student's browser, fetches
 data/kits/rules_data_s6.csv from GitHub, and mirrors engine/technical.py (rules, rule_backtest) and
 engine/validation.py (expected maximum Sharpe, PSR, DSR, block bootstrap). Its in-sample numbers match the engine's
-(checked 2 Dec 2026 on the six Session 6 rules, SPY, in-sample to 2016).
+(checked 2 Dec 2026 on the six Session 6 rules, SPY, in-sample to 2016; 3 Dec 2026 on the monthly loss cut, in-sample
+and hold-out).
 """
 
 from pathlib import Path

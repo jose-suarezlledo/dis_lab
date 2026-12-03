@@ -90,6 +90,31 @@ def test_trailing_stop_exits_and_reenters():
     assert e.iloc[9] == 1.0  # 110 > mean(95,100,110)
 
 
+def test_monthly_loss_cut_triggers_in_losing_months_and_resets():
+    jan = pd.bdate_range("2020-01-01", "2020-01-31")
+    feb = pd.bdate_range("2020-02-03", "2020-02-28")
+    mar = pd.bdate_range("2020-03-02", "2020-03-31")
+    feb_vals = [101, 102, 99.0, 98.9, 105] + [105] * (len(feb) - 5)
+    mar_vals = [110, 106.5] + [106.5] * (len(mar) - 2)  # 3.2% below the March high, but above Feb's close
+    p = pd.Series([100.0] * len(jan) + feb_vals + mar_vals, index=jan.append(feb).append(mar))
+    e = T.monthly_loss_cut(p, threshold=0.03, cut=0.30)
+    assert np.isnan(e.loc[:jan[-2]]).all()  # starts at the first month-end
+    assert e.loc[jan[-1]] == 1.0
+    assert e.loc[feb[2]] == 1.0  # 99 < 100 but only 2.9% below the high of 102
+    assert e.loc[feb[3]] == pytest.approx(0.7)  # 98.9 <= 102 * 0.97 and below Jan's close: cut
+    assert e.loc[feb[4]] == pytest.approx(0.7)  # stays cut for the rest of the month, even at 105
+    assert e.loc[feb[-1]] == 1.0  # the month-end decision is for the next month
+    assert e.loc[mar].eq(1.0).all()  # a 3.2% dip from the high in a winning month: no cut
+    e50 = T.monthly_loss_cut(p, threshold=0.03, cut=0.50)
+    assert e50.loc[feb[3]] == pytest.approx(0.5)
+    # honest timing: the cut decided at the close of feb[3] is held from feb[4]
+    res = T.rule_backtest(p, e, lag=1, cost_bps=0)
+    assert res.held.loc[feb[3]] == pytest.approx(1.0)
+    assert res.held.loc[feb[4]] == pytest.approx(0.7)
+    with pytest.raises(ValueError):
+        T.monthly_loss_cut(p, threshold=3, cut=0.3)
+
+
 def test_rule_backtest_lag_costs_and_drift():
     p = _px([100, 110, 121, 121])
     e = pd.Series([1.0, 1.0, 1.0, 1.0], index=p.index)

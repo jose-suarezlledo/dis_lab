@@ -5,7 +5,7 @@ in this asset tomorrow, between 0% and 100%?* The rest sits in cash (T-bills). T
 selling and no leverage, on purpose: they are the rules a student can actually run in a broker
 account with one ETF and a calendar reminder.
 
-The five rules (plain English; parameters in brackets):
+The rules (plain English; parameters in brackets):
     trend_filter   Hold the asset while its price is above its 200-day average; cash otherwise.
                    [window, check = "daily" or "monthly"]
     golden_cross   Hold the asset while the 50-day average is above the 200-day average.
@@ -19,7 +19,10 @@ The five rules (plain English; parameters in brackets):
     trailing_stop  Hold the asset; sell after a fall of X% from the highest close since you
                    bought; buy back when the price closes above its 50-day average.
                    [stop, reentry_ma]
-    combine()      Multiply two exposures (e.g. trend filter x vol target).
+    monthly_loss_cut  Hold 100%; in a losing month, once the price is X% below the month's
+                   high, hold only 70% (or 50%, 30%) until the month ends (Session 7; from the
+                   Session 9 drawdown-management idea). [threshold, cut]
+    combine()     Multiply two exposures (e.g. trend filter x vol target).
 
 Timing ("signal today, money moves from tomorrow"). An exposure dated *t* uses closing prices up
 to and including *t*, so it is known after the close of *t*.
@@ -43,7 +46,7 @@ from .metrics import years_between
 
 __all__ = [
     "sma", "ema", "rsi", "realized_vol",
-    "trend_filter", "golden_cross", "vol_target", "buy_the_dip", "trailing_stop", "combine",
+    "trend_filter", "golden_cross", "vol_target", "buy_the_dip", "trailing_stop", "monthly_loss_cut", "combine",
     "buy_and_hold", "RULES", "RuleResult", "rule_backtest", "luck_test", "daily_cash_returns",
 ]
 
@@ -286,6 +289,45 @@ def trailing_stop(price: pd.Series, stop: float = 0.10, reentry_ma: int = 50) ->
     return pd.Series(out, index=p.index, name="exposure").reindex(price.index)
 
 
+def monthly_loss_cut(price: pd.Series, threshold: float = 0.03, cut: float = 0.30) -> pd.Series:
+    """Hold 100%; in a month that is losing money, once the close is `threshold` (e.g. 3%) below
+    the month's highest close, hold only 1 - `cut` (e.g. 70%) until the month ends; back to 100%
+    for the next month.
+
+    "The month" starts at the previous month's last close, which counts as the month's first high:
+    a month is losing while the close is below it. The cut is decided at the close that crosses
+    the threshold and, like every rule here, takes effect from the next day (lag 1). The Session 9
+    original applied it on the same day (look-ahead). The decision taken on a month's last day is
+    always 100% (a new month starts). Starts at the first month-end in the data.
+    """
+    if not 0 < threshold < 1:
+        raise ValueError("threshold must be between 0 and 1, e.g. 0.03 for 3%")
+    if not 0 < cut <= 1:
+        raise ValueError("cut must be between 0 and 1, e.g. 0.30 to hold 70%")
+    p = _series(price)
+    pv = p.to_numpy()
+    me = _month_end_mask(p.index)
+    out = np.full(len(p), np.nan)
+    base = peak = np.nan
+    hit = False
+    for i in range(len(p)):
+        if np.isnan(base):
+            if me[i]:
+                base = peak = pv[i]
+                out[i] = 1.0
+            continue
+        peak = max(peak, pv[i])
+        if not hit and pv[i] < base and pv[i] <= peak * (1 - threshold):
+            hit = True
+        if me[i]:
+            out[i] = 1.0
+            base = peak = pv[i]
+            hit = False
+        else:
+            out[i] = 1.0 - cut if hit else 1.0
+    return pd.Series(out, index=p.index, name="exposure").reindex(price.index)
+
+
 def combine(a: pd.Series, b: pd.Series) -> pd.Series:
     """Product of two exposures (e.g. trend filter 0/1 x vol target 0-1). NaN if either is NaN."""
     return (a * b).rename("exposure")
@@ -298,6 +340,7 @@ RULES = {
     "vol_target": vol_target,
     "buy_the_dip": buy_the_dip,
     "trailing_stop": trailing_stop,
+    "monthly_loss_cut": monthly_loss_cut,
 }
 
 

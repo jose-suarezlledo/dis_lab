@@ -91,6 +91,7 @@
       <option value="cross">Golden cross (fast vs slow average)</option>
       <option value="dip">Buy the dip (RSI, above the 200-day)</option>
       <option value="stop">Trailing stop</option>
+      <option value="losscut">Monthly loss cut (hold less after a fall within the month)</option>
       <option value="vol">Volatility target</option>
       <option value="trendvol">Trend filter × volatility target</option>
     </select></div>
@@ -234,6 +235,10 @@ function exposure(p, ds, rule, q) {
     for (let i = 0; i < n; i++) { if (!isFinite(ma[i])) continue;
       if (!isFinite(st)) { st = 1; pk = p[i]; } else if (st === 1) { pk = Math.max(pk, p[i]); if (p[i] <= pk * (1 - q.stop)) st = 0; } else if (p[i] > ma[i]) { st = 1; pk = p[i]; }
       o[i] = st; } return o; }
+  if (rule === "losscut") { const o = new Array(n).fill(NaN); let base = NaN, pk = NaN, hit = false;
+    for (let i = 0; i < n; i++) { if (!isFinite(base)) { if (me[i]) { base = pk = p[i]; o[i] = 1; } continue; }
+      pk = Math.max(pk, p[i]); if (!hit && p[i] < base && p[i] <= pk * (1 - q.dd)) hit = true;
+      if (me[i]) { o[i] = 1; base = pk = p[i]; hit = false; } else o[i] = hit ? 1 - q.cut : 1; } return o; }
   if (rule === "bh") return p.map(() => 1);
 }
 
@@ -286,6 +291,7 @@ const PDEF = {
   dip: [["rsi", "RSI days", 2, 2, 10, 1], ["entry", "Enter below", 10, 1, 50, 1], ["exit", "Exit above average of (days)", 5, 2, 30, 1]],
   stop: [["stop", "Stop (%)", 10, 2, 30, 0.5], ["reentry", "Re-enter above average of (days)", 50, 10, 300, 10]],
   vol: [["target", "Target vol (%)", 12, 4, 30, 1], ["lookback", "Lookback (days)", 63, 21, 252, 1]],
+  losscut: [["dd", "Cut after a fall from the month's high of (%)", "3", ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]], ["cut", "Cut exposure by (%)", "30", ["30", "50", "70"]]],
   trendvol: [["window", "Average (days)", 200, 10, 400, 10], ["check", "Check", "monthly", ["daily", "monthly"]], ["target", "Target vol (%)", 12, 4, 30, 1]],
 };
 function drawParams() { const r = $("rule").value;
@@ -295,7 +301,8 @@ function drawParams() { const r = $("rule").value;
 $("rule").onchange = drawParams; drawParams();
 function readParams() { const r = $("rule").value, q = {};
   for (const [k, , , a] of PDEF[r]) { const v = $("q_" + k).value; q[k] = Array.isArray(a) ? v : +v; }
-  if ("band" in q) q.band = q.band / 100; if ("stop" in q) q.stop = q.stop / 100; if ("target" in q) q.target = q.target / 100; return q; }
+  if ("band" in q) q.band = q.band / 100; if ("stop" in q) q.stop = q.stop / 100; if ("target" in q) q.target = q.target / 100;
+  if ("dd" in q) q.dd = +q.dd / 100; if ("cut" in q) q.cut = +q.cut / 100; return q; }
 function describe(rule, q, asset) {
   const pc = x => (x * 100).toFixed(1).replace(".0", "") + "%";
   switch (rule) {
@@ -303,6 +310,7 @@ function describe(rule, q, asset) {
     case "cross": return `Hold ${asset} while its ${q.fast}-day average is above its ${q.slow}-day average; otherwise T-bills.`;
     case "dip": return `Buy ${asset} when its ${q.rsi}-day RSI falls below ${q.entry} while it is above its 200-day average; sell when it closes above its ${q.exit}-day average; otherwise T-bills.`;
     case "stop": return `Hold ${asset}; sell after a ${pc(q.stop)} fall from the highest close since entry; buy back when it closes above its ${q.reentry}-day average.`;
+    case "losscut": return `Hold ${asset} at 100%; in a month that is losing money (below last month's final close), once it closes ${pc(q.dd)} below the month's highest close, hold only ${pc(1 - q.cut)} (the rest in T-bills) until the month ends; back to 100% at the start of the next month.`;
     case "vol": return `Hold ${asset} at ${pc(q.target)} ÷ its ${q.lookback}-day volatility (max 100%, 10% steps), reviewed monthly; the rest in T-bills.`;
     case "trendvol": return `Trend filter (${q.window}-day, ${q.check}) times a ${pc(q.target)} volatility target; the rest in T-bills.`;
   }
@@ -380,6 +388,7 @@ const GRID = {
   dip: [["entry", [5, 10, 15, 20, 25, 30]], ["exit", [3, 5, 10, 20]]],
   stop: [["stop", [0.05, 0.075, 0.10, 0.125, 0.15, 0.175, 0.20]], ["reentry", [20, 50, 100, 200]]],
   vol: [["target", [0.08, 0.10, 0.12, 0.14, 0.16]], ["lookback", [21, 63, 126, 252]]],
+  losscut: [["dd", [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10]], ["cut", [0.3, 0.5, 0.7]]],
 };
 $("btnNeigh").onclick = () => { const c = current(); if (!c || !ST.last) return; const [[kx, vx], [ky, vy]] = GRID[c.rule]; const z = [], txt = [];
   for (const b of vy) { const row = [], tr = []; for (const a of vx) { const q = {...c.q, [kx]: a, [ky]: b};
@@ -388,8 +397,9 @@ $("btnNeigh").onclick = () => { const c = current(); if (!c || !ST.last) return;
       const s = stats(bt, c.A.cash, c.A.ds); addTrial({...c, q}, s); row.push(+s.sharpe.toFixed(2)); tr.push(`Sharpe ${num(s.sharpe)}, worst loss ${pct(s.maxdd, 0)}`); }
     z.push(row); txt.push(tr); }
   const fmt = v => typeof v === "number" && v < 1 ? (v * 100).toFixed(1) + "%" : v;
+  const lab = k => (PDEF[c.rule].find(d => d[0] === k) || [k, k])[1];
   Plotly.react("plotNeigh", [{z, x: vx.map(fmt).map(String), y: vy.map(fmt).map(String), text: txt, type: "heatmap", colorscale: [[0, "#f7f7f7"], [1, "#e30613"]], hoverinfo: "text+x+y", texttemplate: "%{z}", showscale: false}],
-    {title: {text: `Sharpe across the neighbourhood (${kx} × ${ky}); your rule: ${fmt(c.q[kx])} × ${fmt(c.q[ky])}`, font: {size: 12}}, xaxis: {title: kx, type: "category"}, yaxis: {title: ky, type: "category"}, margin: {t: 40, l: 60, r: 10, b: 40}}, {displayModeBar: false});
+    {title: {text: `Sharpe across the neighbourhood; your rule: ${fmt(c.q[kx])} × ${fmt(c.q[ky])}`, font: {size: 12}}, xaxis: {title: lab(kx), type: "category"}, yaxis: {title: lab(ky), type: "category"}, margin: {t: 40, l: 80, r: 10, b: 40}}, {displayModeBar: false});
   const flat = z.flat().filter(v => v !== null), beat = flat.filter(v => v > ST.last.bh.sharpe).length;
   ST.neigh = {cells: flat.length, share_above_bh: beat / flat.length, min: Math.min(...flat), median: flat.sort((a, b) => a - b)[Math.floor(flat.length / 2)], max: Math.max(...flat)};
   save(); logTable(); luck(ST.lastStats || reStats(c)); };
