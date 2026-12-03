@@ -5,8 +5,10 @@
 # - scripts/refresh_data.py keeps the old file for any series that fails, comes back shorter, or shows
 #   a one-day move beyond engine.data.MAX_DAILY_MOVE, and reports it in the job summary.
 # - The push redeploys the Streamlit Cloud apps. The frozen class snapshot in data/snapshots/ is never touched.
-# - A red run means something was not refreshed or a test failed: open the run and read the summary.
-#   GitHub e-mails the repository owner about failed scheduled runs.
+# - A red run means something needs a look (a series kept old data for more than a week, a suspicious move, a test
+#   failed): open the run and read the summary. GitHub e-mails the repository owner about failed scheduled runs.
+#   A green run with a yellow warning means a few prices are at most a week behind: nothing to do.
+# - GitHub can start scheduled runs late (the 2 Dec 2026 run started on 3 Dec at 08:03 UTC).
 name: Refresh data
 
 on:
@@ -39,8 +41,10 @@ jobs:
 
       - name: Download and check every series
         id: refresh
-        continue-on-error: true
-        run: python scripts/refresh_data.py --summary "$GITHUB_STEP_SUMMARY"
+        run: |
+          code=0
+          python scripts/refresh_data.py --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Run the tests on the refreshed data
         run: python -m pytest -q
@@ -62,8 +66,15 @@ jobs:
             git push
           fi
 
-      - name: Flag series that kept their old data
-        if: steps.refresh.outcome != 'success'
+      # Exit code 3 = only a few prices kept data at most a week old (Yahoo blocking for a moment): a yellow warning,
+      # the run stays green and no e-mail. Anything else non-zero (a stale or suspicious series, FRED or Ken French
+      # failing, the script crashing) fails the run, and GitHub e-mails the owner.
+      - name: Warn about prices a few days behind
+        if: steps.refresh.outputs.code == '3'
+        run: echo "::warning::A few prices kept data at most a week old (usually Yahoo blocking for a moment). They catch up at the next refresh."
+
+      - name: Flag series that need a look
+        if: steps.refresh.outputs.code != '0' && steps.refresh.outputs.code != '3'
         run: |
           echo "::error::Some series were not refreshed (or the download failed). Read the job summary."
           exit 1

@@ -7,8 +7,10 @@
 Safety net, per series: a ticker that returns no data, comes back shorter than
 the cached file, or shows a one-day move beyond engine.data.MAX_DAILY_MOVE
 keeps its cached file and is flagged in the report. Everything else is saved.
-Exit code 0 = all refreshed, 2 = some series kept their old data (read the
-report), 1 = a usage error.
+Exit code 0 = all refreshed; 3 = only minor problems (a few prices kept data
+at most MINOR_LAG_DAYS behind the other prices: they catch up next run; the
+workflow shows a warning); 2 = some series kept their old data for a reason
+that needs a look (read the report; the workflow fails); 1 = a usage error.
 
 The scheduled job in .github/workflows/refresh-data.yml runs this monthly, runs
 the tests and commits only if they pass. The frozen class snapshot in
@@ -50,6 +52,7 @@ FRED_SERIES = {
     "RECPROUSM156N": "Smoothed US recession probabilities, Chauvet-Piger (monthly)",
 }
 REVISION_NOTE = 0.001  # a past daily return that moved by more than this is worth a note
+MINOR_LAG_DAYS = 7  # a price that kept old data at most this many calendar days behind the others is a minor problem
 
 
 class Report:
@@ -65,15 +68,37 @@ class Report:
     def problems(self) -> list[dict]:
         return [r for r in self.rows if r["status"] != "refreshed"]
 
+    def is_minor(self, r: dict) -> bool:
+        """A price that failed or came back short (not a suspicious move: that needs a human), whose cached file ends
+        at most MINOR_LAG_DAYS before the newest refreshed price. Yahoo's intermittent blocking usually looks like this."""
+        if r["kind"] != "price" or r["status"] not in ("failed", "shorter") or not r["last_date"]:
+            return False
+        fresh = [pd.Timestamp(x["last_date"]) for x in self.rows
+                 if x["kind"] == "price" and x["status"] == "refreshed" and x["last_date"]]
+        return bool(fresh) and (max(fresh) - pd.Timestamp(r["last_date"])).days <= MINOR_LAG_DAYS
+
+    @property
+    def serious(self) -> list[dict]:
+        return [r for r in self.problems if not self.is_minor(r)]
+
     def markdown(self) -> str:
         n = len(self.rows)
         head = f"## Data refresh {dt.date.today().isoformat()}\n\n"
-        head += (f"**{n - len(self.problems)} of {n} series refreshed.** "
-                 + ("No problems." if not self.problems else
-                    f"**{len(self.problems)} kept their old data: check them.**") + "\n\n")
+        head += f"**{n - len(self.problems)} of {n} series refreshed.** "
+        if not self.problems:
+            head += "No problems."
+        elif not self.serious:
+            head += (f"{len(self.problems)} kept data that is at most {MINOR_LAG_DAYS} days behind (usually Yahoo "
+                     "blocking for a moment). Nothing to do: they catch up at the next refresh.")
+        else:
+            head += f"**{len(self.serious)} need a look**" + (
+                f" (and {len(self.problems) - len(self.serious)} are only a few days behind)" if len(self.serious) < len(self.problems) else "")
+            head += "."
+        head += "\n\n"
         lines = ["| Kind | Series | Status | Last date | Note |", "|---|---|---|---|---|"]
-        for r in sorted(self.rows, key=lambda r: (r["status"] == "refreshed", r["kind"], r["id"])):
-            lines.append(f"| {r['kind']} | {r['id']} | {r['status']} | {r['last_date']} | {r['note']} |")
+        for r in sorted(self.rows, key=lambda r: (r["status"] == "refreshed", self.is_minor(r), r["kind"], r["id"])):
+            status = r["status"] + (" (minor)" if self.is_minor(r) else "")
+            lines.append(f"| {r['kind']} | {r['id']} | {status} | {r['last_date']} | {r['note']} |")
         return head + "\n".join(lines) + "\n"
 
 
@@ -195,7 +220,9 @@ def main(argv: list[str]) -> int:
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as f:
             f.write(rep.markdown())
-    return 2 if rep.problems else 0
+    if rep.serious:
+        return 2
+    return 3 if rep.problems else 0
 
 
 if __name__ == "__main__":
