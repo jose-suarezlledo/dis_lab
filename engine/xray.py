@@ -205,3 +205,53 @@ def yearly_spreads(rets: pd.DataFrame, bench: pd.Series, rf_weekly: float = 0.0)
         out["return"][int(y)] = rr
         out["sharpe"][int(y)] = ss
     return out
+
+
+# --------------------------------------------------------------------------- the makeover (Session 8)
+def makeover_weights(train: pd.DataFrame, funds: list[str], core: str, core_weight: float = 0.70,
+                     n_satellites: int = 3) -> pd.Series:
+    """Core-satellite makeover decided ONLY with `train` (returns up to the decision date).
+
+    Plain English: put `core_weight` in a cheap index fund (`core`); split the rest equally
+    among the `n_satellites` funds whose returns moved LEAST like the index in `train`
+    (lowest correlation = the funds that add something different). Funds without returns
+    in `train` cannot be chosen.
+    """
+    t = train[funds + [core]].dropna(how="any")
+    corr = t[funds].corrwith(t[core]).sort_values()
+    sats = list(corr.index[:n_satellites])
+    w = pd.Series((1 - core_weight) / n_satellites, index=sats)
+    return pd.concat([pd.Series({core: core_weight}), w])
+
+
+def yearly_rebalanced_nav(rets: pd.DataFrame, weights_for_year) -> pd.Series:
+    """NAV (starting at 1) of a portfolio reset each January to `weights_for_year(year)`
+    and left to drift within the year. Years for which it returns None are skipped."""
+    v, parts = 1.0, []
+    for y, g in rets.groupby(rets.index.year):
+        w = weights_for_year(int(y))
+        if w is None:
+            continue
+        cols = list(w.index)
+        growth = (1 + g[cols].fillna(0.0)).cumprod()
+        pv = (growth * w).sum(axis=1) * v
+        parts.append(pv)
+        v = float(pv.iloc[-1])
+    return pd.concat(parts)
+
+
+def makeover_walk_forward(rets: pd.DataFrame, funds: list[str], core: str, first_year: int,
+                          lookback_years: int = 3, core_weight: float = 0.70, n_satellites: int = 3) -> tuple[pd.Series, dict]:
+    """Each January from `first_year`, choose the satellites with the trailing `lookback_years`
+    only, hold the core-satellite mix for the year. Returns (NAV, {year: weights})."""
+    chosen = {}
+
+    def wfy(y):
+        if y < first_year:
+            return None
+        train = rets.loc[f"{y - lookback_years}-01-01":f"{y - 1}-12-31"]
+        w = makeover_weights(train, funds, core, core_weight, n_satellites)
+        chosen[y] = w.round(3).to_dict()
+        return w
+
+    return yearly_rebalanced_nav(rets, wfy), chosen

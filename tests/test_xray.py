@@ -52,3 +52,39 @@ def test_xray_page_renders():
     page = str(Path(__file__).resolve().parents[1] / "apps" / "pages" / "xray.py")
     at = AppTest.from_file(page, default_timeout=30).run()
     assert not at.exception
+
+
+def test_makeover_uses_only_the_past_and_picks_the_least_correlated():
+    rng = np.random.default_rng(3)
+    idx = pd.date_range("2018-01-05", periods=420, freq="W-FRI")
+    core = rng.normal(0.002, 0.02, len(idx))
+    df = pd.DataFrame({"CORE": core,
+                       "A": core + rng.normal(0, 0.002, len(idx)),      # index hugger
+                       "B": 0.5 * core + rng.normal(0, 0.02, len(idx)),
+                       "C": rng.normal(0.001, 0.02, len(idx))}, index=idx)  # independent
+    w = x.makeover_weights(df.loc[:"2020"], ["A", "B", "C"], "CORE", 0.7, 1)
+    assert list(w.index) == ["CORE", "C"] and abs(w.sum() - 1) < 1e-12
+    nav, chosen = x.makeover_walk_forward(df, ["A", "B", "C"], "CORE", first_year=2021, n_satellites=1)
+    assert min(chosen) == 2021 and nav.index[0].year == 2021
+    # changing the future does not change the 2021 choice
+    df2 = df.copy(); df2.loc["2022":, "A"] = rng.normal(0, 0.05, (df2.loc["2022":].shape[0],))
+    _, chosen2 = x.makeover_walk_forward(df2, ["A", "B", "C"], "CORE", first_year=2021, n_satellites=1)
+    assert chosen2[2021] == chosen[2021]
+
+
+def test_yearly_rebalanced_nav_skips_years_and_compounds():
+    idx = pd.bdate_range("2020-01-01", "2021-12-31")
+    r = pd.DataFrame({"A": 0.001, "B": 0.0}, index=idx)
+    nav = x.yearly_rebalanced_nav(r, lambda y: pd.Series({"A": 0.5, "B": 0.5}) if y == 2021 else None)
+    assert nav.index[0].year == 2021
+    n21 = (idx.year == 2021).sum()
+    assert abs(nav.iloc[-1] - (0.5 * 1.001 ** n21 + 0.5)) < 1e-12
+
+
+def test_xray_page_reads_daily_kit_and_has_makeover():
+    html = (Path(__file__).resolve().parents[1] / "apps" / "assets" / "fund_xray.html").read_text(encoding="utf-8")
+    assert "data/kits/xray_daily_s8.csv" in html
+    assert 'id="t_make"' in html and "function makeover(" in html
+    kit = Path(__file__).resolve().parents[1] / "data" / "kits" / "xray_daily_s8.csv"
+    head = pd.read_csv(kit, index_col=0, parse_dates=True, nrows=400)
+    assert pd.Series(head.index).diff().dt.days.median() <= 4   # daily, not weekly

@@ -82,6 +82,17 @@ def main() -> None:
     eur = d.convert_currency(px, to="EUR", currencies={c: ("USD" if c in usd_cols else "EUR") for c in keep})
     # euro vs dollar driver: EUR price of one dollar, inverted = euro strength
     fx = d.load_fred("DEXUSEU").dropna()
+    # daily file: every date with at least one price; a fund is blank on days without a NAV
+    ren0 = {s[1]: s[0] for s in SERIES}
+    daily = eur.rename(columns=ren0).loc["2015-01-01":].dropna(how="all")
+    daily["D_EURUSD"] = fx.reindex(daily.index)
+    for c in daily.columns:
+        first = daily[c].first_valid_index()
+        if first is not None and c != "D_EURUSD":
+            daily[c] = daily[c] / daily[c].loc[first] * 100
+    daily.index.name = "date"
+    daily.round(4).to_csv(ROOT / "data" / "kits" / "xray_daily_s8.csv")
+    print("daily", daily.shape, daily.index.min().date(), daily.index.max().date())
     weekly = eur.resample("W-FRI").last()
     weekly["D_EURUSD"] = fx.resample("W-FRI").last().reindex(weekly.index)
     ren = {s[1]: s[0] for s in SERIES}

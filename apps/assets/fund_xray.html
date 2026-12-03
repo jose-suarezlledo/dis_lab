@@ -49,15 +49,15 @@
 <body>
 <header>
   <h1>Fund X-ray <span style="color:var(--red)">·</span> what is your portfolio hiding from you?</h1>
-  <p>DIS Session 8 · Seven checks used by professional fund selectors, on weekly returns in EUR. Educational tool, not investment advice.
-     Your choices stay in this browser.</p>
+  <p>DIS Session 8 · Seven checks used by professional fund selectors, then the makeover: from an inefficient portfolio to an efficient one.
+     Daily prices in EUR. Educational tool, not investment advice. Your choices stay in this browser.</p>
 </header>
 <main>
 
 <section>
   <h2><span class="n">00</span>Data and portfolio</h2>
-  <p class="why">Weekly Friday prices in EUR (dividends reinvested), each series starting at 100 when it launches, from the course repository.
-    Or load your own CSV with the same layout (first column <code>date</code>).</p>
+  <p class="why">Daily prices in EUR (dividends reinvested), each series starting at 100 when it launches, blank on days without a price, from the course repository.
+    Or load your own CSV with the same layout (first column <code>date</code>; daily or weekly).</p>
   <div class="row">
     <div><label>Data</label><span id="dataStatus" class="badge">loading…</span></div>
     <div><label>Your own CSV</label><input type="file" id="file" accept=".csv"></div>
@@ -76,8 +76,10 @@
 
 <div id="t_summary" class="tabpane on"><section>
   <h2><span class="n">01–02</span>Summary: return, risk, and is it really active?</h2>
-  <div class="rule">Rule: weekly returns on the dates all your funds have a price; portfolio rebalanced to your weights at the start of each calendar year.
-    CAGR uses calendar days / 365.25; volatility = standard deviation of weekly returns × √52; worst fall = max drawdown of the value path.
+  <div class="rule">Rule: a missing price keeps the last known price (up to 10 days), so no date is ever dropped for everyone; a fund is skipped until its first price.
+    DAILY prices give the return (CAGR, calendar days / 365.25), volatility (× √252), worst fall (max drawdown) and calendar years.
+    WEEKLY (Friday) returns give everything that compares funds (correlation, tracking error, beta, PCA, copies, drivers): funds publish prices at different hours.
+    Portfolio reset to your weights at the start of each calendar year.
     Red flag: correlation with the benchmark above 0.9 (moves like the index; if it charges like an active fund, it may be a closet indexer).</div>
   <div class="kpis" id="kpis"></div>
   <div id="growth" class="plot"></div>
@@ -122,6 +124,25 @@
   <div id="yrSpread" class="plot" style="height:480px"></div>
 </section></div>
 
+<div id="t_make" class="tabpane"><section>
+  <h2><span class="n">08</span>The makeover: from an inefficient portfolio to an efficient one</h2>
+  <div class="rule" id="mkRule">Rule: each January, put the core % in the benchmark (a cheap index fund) and split the rest equally among the N funds that moved LEAST like the
+    benchmark over the previous years (weekly returns, past data only). Hold for the year (weights drift), then decide again. Nothing else; no future data.</div>
+  <div class="row">
+    <div><label>Core in the index (%)</label><input type="number" id="mkCore" value="70" min="0" max="100" step="5"></div>
+    <div><label>Number of satellite funds</label><input type="number" id="mkN" value="3" min="1" max="10"></div>
+    <div><label>First year</label><input type="number" id="mkFirst" value="2021" min="2019" max="2030"></div>
+    <div><label>Look back (years)</label><input type="number" id="mkLook" value="3" min="1" max="6"></div>
+    <div><button class="primary" id="mkRun">Run the makeover</button></div>
+  </div>
+  <div class="kpis" id="mkKpis"></div>
+  <div id="mkGrowth" class="plot"></div>
+  <div id="mkTable"></div>
+  <div id="mkChosen"></div>
+  <div id="mkCal"></div>
+  <p class="note">One market, a few years: a method, not a promise. Compare it with your own portfolio and with the index, and write the rule in your portfolio card.</p>
+</section></div>
+
 <div id="t_checks" class="tabpane"><section>
   <h2><span class="n">01–07</span>The seven checks</h2>
   <p class="why">Type each fund's ongoing charge (from its factsheet / KID) and your overlap finding; the lights update.</p>
@@ -133,7 +154,7 @@
 </section></div>
 
 <div id="t_card" class="tabpane"><section>
-  <h2><span class="n">08</span>Portfolio card</h2>
+  <h2><span class="n">09</span>Portfolio card</h2>
   <p class="why">Your decision, written down: what you hold, what each fund really is, the evidence, and what makes you review it. Keep it; the agent in the last session can read it.</p>
   <div class="row">
     <div><label>Core in index funds (%)</label><input type="number" id="core" value="70" min="0" max="100"></div>
@@ -154,10 +175,13 @@
 <div id="t_how" class="tabpane"><section>
   <h2><span class="n">?</span>How this works</h2>
   <p class="why">Everything runs in your browser. The math mirrors the course engine (dis_lab/engine/xray.py and metrics.py):
-    weekly returns on common dates, CAGR by calendar days, volatility ×√52, correlation on returns, PCA on the correlation matrix, long-only least-squares copy
-    (projected gradient on the simplex), standardised OLS betas with t-stats, contributions with start-of-year weights.</p>
-  <p class="why"><b>What could be wrong here?</b> Correlating prices instead of returns · flat pre-launch prices · daily NAVs struck at different hours (we use weekly) ·
-    mixed currencies (the kit is all EUR) · choosing funds to drop on the same years you evaluate (use the split) · dropping the "least important" fund in a PCA, which is often the diversifier ·
+    daily prices (a missing price keeps the last one for up to 10 days; only the ends of the window are trimmed) for CAGR by calendar days, volatility ×√252, worst fall and calendar years;
+    weekly Friday returns (last price of the week, carried at most 2 weeks) for correlation, tracking error, beta, PCA on the correlation matrix, the long-only least-squares copy
+    (projected gradient on the simplex), standardised OLS betas with t-stats and contributions with start-of-year weights; the makeover chooses its satellites each January with
+    the previous years' weekly returns only and holds them on daily returns.</p>
+  <p class="why"><b>What could be wrong here?</b> Correlating prices instead of returns · flat pre-launch prices · daily NAVs struck at different hours (we compare funds on weekly returns) ·
+    dropping a date for everyone because one fund has no price that day (we carry the last price) ·
+    mixed currencies (the kit is all EUR) · choosing funds to drop on the same years you evaluate (use the split; the makeover only looks back) · dropping the "least important" fund in a PCA, which is often the diversifier ·
     reading one noisy year as a driver (52 points: look at the t-stat).</p>
   <p class="note">Sources: NAVs from Yahoo Finance (Morningstar ids); macro drivers from US-listed ETFs and FRED (DEXUSEU). Past performance does not predict future returns.
     Educational tool, not investment advice.</p>
@@ -166,7 +190,7 @@
 
 </main>
 <script>
-const KIT_URL = "https://raw.githubusercontent.com/jose-suarezlledo/dis_lab/main/data/kits/xray_data_s8.csv";
+const KIT_URL = "https://raw.githubusercontent.com/jose-suarezlledo/dis_lab/main/data/kits/xray_daily_s8.csv";
 const META_URL = "https://raw.githubusercontent.com/jose-suarezlledo/dis_lab/main/data/kits/xray_meta_s8.csv";
 const CASE = ["AZVALOR","COBAS","BESTINVER","MAGALLANES","HOROS","TRUEVALUE","AVANTAGE","PERMANENTE","LINDSELL","SEILERN","CONTRAFUND","DODGECOX"];
 const BLOCKS = ["SP500","EUROPE","EUSMALLVAL","WVALUE","WQUALITY","EM","EUROGOV","GOLD","CASH"];
@@ -205,18 +229,40 @@ async function load() {
   const qs = new URLSearchParams(location.search);
   const ku = qs.get("kit") || KIT_URL, mu = qs.get("meta") || META_URL;
   try { const r = await fetch(mu); if (r.ok) META = parseMeta(await r.text()); } catch (e) {}
-  let txt = null;
-  try { const r = await fetch(ku); if (!r.ok) throw new Error(r.status); txt = await r.text(); }
-  catch (e) { $("dataStatus").textContent = "could not fetch (" + e.message + "): use the file picker"; $("dataStatus").className = "badge red"; return; }
+  let txt = null, err = null;
+  for (let attempt = 0; attempt < 4 && txt === null; attempt++) {   // retry: a slow or busy network should not leave the page empty
+    try { if (attempt) await new Promise(r => setTimeout(r, 1500 * attempt)); const r = await fetch(ku, {cache: "no-store"}); if (!r.ok) throw new Error(r.status); txt = await r.text(); }
+    catch (e) { err = e; $("dataStatus").textContent = `loading… (retry ${attempt + 1})`; }
+  }
+  if (txt === null) { $("dataStatus").textContent = "could not fetch (" + err.message + "): use the file picker"; $("dataStatus").className = "badge red"; return; }
   try { ready(parseCSV(txt), "course data"); }
   catch (e) { $("runStatus").textContent = "error: " + e.message; console.error(e); }
 }
 $("file").addEventListener("change", ev => { const f = ev.target.files[0]; if (!f) return; const rd = new FileReader();
   rd.onload = () => ready(parseCSV(rd.result), f.name); rd.readAsText(f); });
 
+// a price missing for a few rows keeps the last known price (pandas ffill(limit))
+function ffill(a, limit) { const o = a.slice(); let last = NaN, gap = 0;
+  for (let i = 0; i < o.length; i++) { if (isFinite(o[i])) { last = o[i]; gap = 0; } else if (isFinite(last) && gap < limit) { o[i] = last; gap++; } else gap++; }
+  return o; }
+// W-FRI label: the Friday on or after the date (pandas resample("W-FRI"))
+function friday(ds) { const t = Date.parse(ds + "T00:00:00Z"); const dow = new Date(t).getUTCDay(); return new Date(t + ((5 - dow + 7) % 7) * 86400000).toISOString().slice(0, 10); }
+function addDays(ds, n) { return new Date(Date.parse(ds + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10); }
+// weekly table from daily prices: last valid price of each Friday-ending week
+function toWeekly(D) {
+  const labels = [], pos = {}, at = D.dates.map(ds => { const f = friday(ds); if (!(f in pos)) { pos[f] = labels.length; labels.push(f); } return pos[f]; });
+  const cols = {}; D.names.forEach(n => { const c = Array(labels.length).fill(NaN); D.cols[n].forEach((v, i) => { if (isFinite(v)) c[at[i]] = v; }); cols[n] = c; });
+  return {dates: labels, cols, names: D.names};
+}
+function isDailyTable(k) { if (k.dates.length < 3) return false; const g = []; for (let i = 1; i < Math.min(k.dates.length, 60); i++) g.push(days(k.dates[i-1], k.dates[i])); g.sort((a, b) => a - b); return g[Math.floor(g.length/2)] <= 4; }
+
 function ready(k, src) {
-  K = k; K.ret = {}; K.names.forEach(n => K.ret[n] = rets(K.cols[n]));
-  $("dataStatus").textContent = `${src}: ${K.dates.length} weeks, ${K.dates[0]} → ${K.dates[K.dates.length-1]}`; $("dataStatus").className = "badge ok";
+  const daily = isDailyTable(k);
+  K = k; K.daily = daily;
+  K.W = daily ? toWeekly(k) : k;                         // weekly table (Friday labels)
+  K.wret = {}; K.wretRaw = {}; K.W.names.forEach(n => { K.wret[n] = rets(ffill(K.W.cols[n], 2)); K.wretRaw[n] = rets(K.W.cols[n]); });
+  K.ret = K.wret; K.dates = K.dates;                     // K.dates = daily (or weekly) dates of the file
+  $("dataStatus").textContent = `${src}: ${K.dates.length} ${daily ? "days" : "weeks"}, ${K.dates[0]} → ${K.dates[K.dates.length-1]}`; $("dataStatus").className = "badge ok";
   $("end").value = K.dates[K.dates.length-1];
   const funds = K.names.filter(n => !n.startsWith("D_") && !BLOCKS.includes(n));
   $("bench").innerHTML = K.names.filter(n => !n.startsWith("D_")).map(n => `<option value="${n}" ${n==="IWDA"?"selected":""}>${label(n)}</option>`).join("");
@@ -327,6 +373,26 @@ function portfolio(keys, w, R, d) {
   }
   return {r: out, yc};
 }
+// NAV of weights that may change each January (engine yearly_rebalanced_nav); wfy(year) -> {key: weight} or null
+function navByYear(R, d, wfy) {
+  const nav = [], dates = []; let v = 1, i = 0;
+  while (i < d.length) {
+    const y = d[i].slice(0, 4); let j = i; while (j < d.length && d[j].slice(0, 4) === y) j++;
+    const w = wfy(+y);
+    if (w) { const ks = Object.keys(w), growth = ks.map(() => 1);
+      for (let t = i; t < j; t++) { ks.forEach((k, a) => growth[a] *= 1 + (isFinite(R[k][t]) ? R[k][t] : 0)); nav.push(v * growth.reduce((s, x, a) => s + x*w[ks[a]], 0)); dates.push(d[t]); }
+      v = nav[nav.length-1]; }
+    i = j;
+  }
+  return {nav, dates};
+}
+function navStats(nav, dates) { const r = nav.slice(1).map((x, i) => x / nav[i] - 1); const c = cagrNav(nav, dates), v = sd(r)*Math.sqrt(252);
+  return {cagr: c, vol: v, maxdd: maxDD(nav), rpr: c / v}; }
+// calendar-year returns of a NAV that starts from 1 before its first date (nav[0] = 1 + first return)
+function calYears(nav, dates) { const out = {}; let base = 1, i = 0;
+  while (i < dates.length) { const y = dates[i].slice(0, 4); let j = i; while (j < dates.length && dates[j].slice(0, 4) === y) j++;
+    out[y] = nav[j-1] / base - 1; base = nav[j-1]; i = j; }
+  return out; }
 
 // ---------------------------------------------------------------- run
 function run() {
@@ -335,34 +401,57 @@ function run() {
   const keys = K.names.filter(n => $("c_" + n) && $("c_" + n).checked && n !== bench);
   if (keys.length < 2) { $("runStatus").textContent = "pick at least two funds"; return; }
   let w = keys.map(k => Math.max(+$("w_" + k).value || 0, 0)); const ws = w.reduce((s, x) => s + x, 0); w = w.map(x => x / ws);
-  // window: returns dated after `start`, up to `end`
-  const idxWin = K.dates.map((d, i) => i).filter(i => K.dates[i] > start && K.dates[i] <= end);
-  const idx = idxWin.filter(i => keys.every(k => isFinite(K.ret[k][i])) && isFinite(K.ret[bench][i]));
-  const d = idx.map(i => K.dates[i]); const R = {}; keys.concat([bench]).forEach(k => R[k] = idx.map(i => K.ret[k][i]));
+  const W = K.W, WR = K.wret;
+  // ---- WEEKLY (co-movement): returns dated after `start`, up to `end`; dates where all funds and the benchmark have a return
+  // the last (partial) week of the file is labelled with its Friday, which can fall after the last day of data
+  const endW = (K.daily && end >= K.dates[K.dates.length-1]) ? friday(end) : end;
+  const idxWin = W.dates.map((d, i) => i).filter(i => W.dates[i] > start && W.dates[i] <= endW);
+  const idx = idxWin.filter(i => keys.every(k => isFinite(WR[k][i])) && isFinite(WR[bench][i]));
+  const d = idx.map(i => W.dates[i]); const R = {}; keys.concat([bench]).forEach(k => R[k] = idx.map(i => WR[k][i]));
   const rb = R[bench];
-  const P = portfolio(keys, w, R, d);
-  const rows = {}; keys.forEach(k => rows[k] = stats(R[k], d, rb)); rows.PORTFOLIO = stats(P.r, d, rb); rows[bench] = stats(rb, d, rb);
-  // correlation and PCA
+  const PW = portfolio(keys, w, R, d);                    // weekly portfolio: correlations, drivers, contributions
+  // ---- DAILY (returns, volatility, worst falls, calendar years)
+  let dd, DR;
+  if (K.daily) {
+    const d0 = addDays(d[0], -6), dEnd = d[d.length-1] < end ? d[d.length-1] : end;
+    const ii = K.dates.map((x, i) => i).filter(i => K.dates[i] >= d0 && K.dates[i] <= dEnd);
+    const trimCols = keys.concat([bench]).concat(["EUROGOV", "GOLD", "CASH"].filter(c => K.names.includes(c) && c !== bench && !keys.includes(c)));
+    const allCols = [...new Set(trimCols)];
+    const px = {}; allCols.forEach(k => px[k] = ffill(ii.map(i => K.cols[k][i]), 10));
+    const rr = {}; allCols.forEach(k => rr[k] = rets(px[k]).slice(1));
+    const dts = ii.map(i => K.dates[i]).slice(1);
+    const full = dts.map((_, t) => allCols.every(k => isFinite(rr[k][t])));
+    const f0 = full.indexOf(true), f1 = full.lastIndexOf(true);
+    dd = dts.slice(f0, f1 + 1); DR = {}; allCols.forEach(k => DR[k] = rr[k].slice(f0, f1 + 1).map(v => isFinite(v) ? v : 0));
+  } else { dd = d; DR = R; }
+  const PD = portfolio(keys, w, DR, dd);
+  const ppyD = K.daily ? 252 : 52;
+  function row(rD, rW, rbW) {  // daily return path + weekly returns vs weekly benchmark
+    const nav = navOf(rD), r1 = rD.slice(1), w1 = rW.slice(1), b1 = rbW.slice(1), diff = w1.map((v, i) => v - b1[i]);
+    return {cagr: cagrNav(nav, dd), vol: sd(r1)*Math.sqrt(ppyD), maxdd: maxDD(nav), corr: corr(w1, b1), te: sd(diff)*Math.sqrt(52), beta: cov(w1, b1)/cov(b1, b1), nav};
+  }
+  const rows = {}; keys.forEach(k => rows[k] = row(DR[k], R[k], rb)); rows.PORTFOLIO = row(PD.r, PW.r, rb); rows[bench] = row(DR[bench], rb, rb);
+  // correlation and PCA (weekly)
   const C = corrMatrix(keys.map(k => R[k])); const order = clusterOrder(keys, C); const pca = pcaBets(keys.map(k => R[k]));
-  // copies: each fund on its own dates in the window (engine clone_test)
+  // copies: each fund on its own weekly dates in the window (engine clone_test)
   const copies = {};
   keys.forEach(k => {
-    const ii = idxWin.filter(i => isFinite(K.ret[k][i]) && BLOCKS.every(b => isFinite(K.ret[b][i])));
-    const before = ii.filter(i => K.dates[i] <= split), after = ii.filter(i => K.dates[i] >= split).slice(1);
+    const ii = idxWin.filter(i => isFinite(WR[k][i]) && BLOCKS.every(b => WR[b] && isFinite(WR[b][i])));
+    const before = ii.filter(i => W.dates[i] <= split), after = ii.filter(i => W.dates[i] >= split).slice(1);
     if (before.length < 52 || after.length < 26) { copies[k] = null; return; }
-    const y = before.map(i => K.ret[k][i]), X = before.map(i => BLOCKS.map(b => K.ret[b][i]));
+    const y = before.map(i => WR[k][i]), X = before.map(i => BLOCKS.map(b => WR[b][i]));
     const wt = styleWeights(y, X);
     const fit = X.map(r => r.reduce((s, x, a) => s + x*wt[a], 0)); const res = y.map((v, t) => v - fit[t]);
     const r2 = 1 - cov(res, res) / cov(y, y);
-    const fo = after.map(i => K.ret[k][i]), co = after.map(i => BLOCKS.reduce((s, b, a) => s + K.ret[b][i]*wt[a], 0) - 0.002/52);
+    const fo = after.map(i => WR[k][i]), co = after.map(i => BLOCKS.reduce((s, b, a) => s + WR[b][i]*wt[a], 0) - 0.002/52);
     const yrs = after.length / 52, prod = a => a.reduce((s, x) => s*(1+x), 1);
     copies[k] = {w: wt, r2, fund: Math.pow(prod(fo), 1/yrs) - 1, copy: Math.pow(prod(co), 1/yrs) - 1, corr: corr(fo, co), years: yrs};
   });
-  // drivers
-  const ri = idx; const eur = rets(K.cols.D_EURUSD);
-  const D = [ri.map(i => K.ret.IWDA[i]), ri.map(i => K.ret.D_UST[i]), ri.map(i => K.ret.D_HY[i] - K.ret.D_UST[i]),
-             ri.map(i => K.ret.D_VAL[i] - K.ret.D_GRO[i]), ri.map(i => K.ret.D_COMM[i]), ri.map(i => eur[i])];
-  const drv = {}; const series = Object.fromEntries(keys.map(k => [k, R[k]])); series.PORTFOLIO = P.r;
+  // drivers (weekly; the euro driver uses the raw weekly change of dollars per euro)
+  const eq = WR.IWDA || WR[bench], eur = K.wretRaw.D_EURUSD;
+  const D = [idx.map(i => eq[i]), idx.map(i => WR.D_UST[i]), idx.map(i => WR.D_HY[i] - WR.D_UST[i]),
+             idx.map(i => WR.D_VAL[i] - WR.D_GRO[i]), idx.map(i => WR.D_COMM[i]), idx.map(i => eur[i])];
+  const drv = {}; const series = Object.fromEntries(keys.map(k => [k, R[k]])); series.PORTFOLIO = PW.r;
   Object.entries(series).forEach(([k, y]) => {
     const ok = y.map((v, t) => isFinite(v) && D.every(c => isFinite(c[t])));
     const pick = a => a.filter((_, t) => ok[t]);
@@ -371,21 +460,53 @@ function run() {
     yrs.forEach(Y => { const m = d.map((x, t) => ok[t] && x.slice(0, 4) === Y); if (m.filter(Boolean).length < 40) return;
       const sel = a => a.filter((_, t) => m[t]); drv[k].years[Y] = stdOLS(sel(y), D.map(sel)); });
   });
-  // calendar returns and spreads vs benchmark
-  const years = [...new Set(d.map(x => x.slice(0, 4)))]; const cal = {}, spread = {};
-  keys.concat([bench]).forEach(k => { cal[k] = {}; years.forEach(Y => { const a = R[k].filter((_, t) => d[t].slice(0, 4) === Y); cal[k][Y] = a.reduce((s, x) => s*(1+x), 1) - 1; }); });
-  cal.PORTFOLIO = P.yc.port;
-  keys.forEach(k => { spread[k] = {}; years.forEach(Y => { const n = d.filter(x => x.slice(0, 4) === Y).length; if (n >= 40) spread[k][Y] = cal[k][Y] - cal[bench][Y]; }); });
-  // persistence: rank before vs after the split
-  const before = d.map(x => x <= split), cg = (k, m) => { const dd = d.filter((_, t) => m[t]), r = R[k].filter((_, t) => m[t]); return dd.length > 10 ? cagrNav(navOf(r), dd) : NaN; };
+  // calendar returns (daily) and spreads vs benchmark (weekly, years with 40+ weeks)
+  const years = [...new Set(dd.map(x => x.slice(0, 4)))]; const cal = {}, spread = {};
+  keys.concat([bench]).forEach(k => cal[k] = calYears(navOf(DR[k]), dd));
+  cal.PORTFOLIO = PD.yc.port;
+  const wyear = (k, Y) => R[k].filter((_, t) => d[t].slice(0, 4) === Y).reduce((s, x) => s*(1+x), 1) - 1;
+  keys.forEach(k => { spread[k] = {}; years.forEach(Y => { const n = d.filter(x => x.slice(0, 4) === Y).length; if (n >= 40) spread[k][Y] = wyear(k, Y) - wyear(bench, Y); }); });
+  // persistence: rank before vs after the split (weekly)
+  const before = d.map(x => x <= split), cg = (k, m) => { const dts = d.filter((_, t) => m[t]), r = R[k].filter((_, t) => m[t]); return dts.length > 10 ? cagrNav(navOf(r), dts) : NaN; };
   const pin = {}, pout = {}; keys.forEach(k => { pin[k] = cg(k, before); pout[k] = cg(k, before.map(x => !x)); });
-  RES = {keys, w, bench, d, R, rows, C, order, pca, copies, drv, cal, spread, years, yc: P.yc, pin, pout, split};
+  // the makeover (engine makeover_walk_forward): choose with past weekly returns, hold on daily returns
+  const mk = makeover(keys, w, bench, d, R, dd, DR);
+  RES = {keys, w, bench, d, dd, R, rows, C, order, pca, copies, drv, cal, spread, years, yc: PW.yc, pin, pout, split, mk};
   render();
-  $("runStatus").textContent = `${keys.length} funds · ${d.length} common weeks (${d[0]} → ${d[d.length-1]})`;
-  $("selftest").textContent = JSON.stringify({portfolio_cagr: rows.PORTFOLIO.cagr, bench_cagr: rows[bench].cagr, n90: pca.n90, effective_bets: pca.enb,
-    first_pc: pca.ex[0], weeks: d.length, start: d[0], copies_trailing: keys.filter(k => copies[k] && copies[k].fund < copies[k].copy).length,
+  $("runStatus").textContent = `${keys.length} funds · ${dd.length} common ${K.daily ? "days" : "weeks"} (${dd[0]} → ${dd[dd.length-1]}) · ${d.length} weeks for co-movement`;
+  $("selftest").textContent = JSON.stringify({portfolio_cagr: rows.PORTFOLIO.cagr, bench_cagr: rows[bench].cagr, portfolio_maxdd: rows.PORTFOLIO.maxdd, bench_maxdd: rows[bench].maxdd,
+    portfolio_vol: rows.PORTFOLIO.vol, portfolio_corr: rows.PORTFOLIO.corr, portfolio_beta: rows.PORTFOLIO.beta,
+    n90: pca.n90, effective_bets: pca.enb, first_pc: pca.ex[0], weeks: d.length, days: dd.length, start: d[0], day0: dd[0], dayN: dd[dd.length-1],
+    copies_trailing: keys.filter(k => copies[k] && copies[k].fund < copies[k].copy).length,
     azvalor_copy: copies.AZVALOR ? [copies.AZVALOR.fund, copies.AZVALOR.copy] : null,
-    port_eq_beta: drv.PORTFOLIO.full ? drv.PORTFOLIO.full.beta[0] : null, port2018: P.yc.port["2018"]});
+    port_eq_beta: drv.PORTFOLIO.full ? drv.PORTFOLIO.full.beta[0] : null, port_r2: drv.PORTFOLIO.full ? drv.PORTFOLIO.full.r2 : null,
+    port2018: PD.yc.port["2018"], cal_iwda_2022: cal[bench]["2022"],
+    makeover: mk ? {chosen: mk.chosen, makeover: mk.stats.makeover, original: mk.stats.original, world: mk.stats.world} : null});
+}
+
+function makeover(keys, w, bench, d, R, dd, DR) {
+  const coreW = Math.min(Math.max(+$("mkCore").value || 0, 0), 100) / 100, nSat = Math.max(1, Math.min(+$("mkN").value || 3, keys.length));
+  const first = +$("mkFirst").value || 2021, look = Math.max(1, +$("mkLook").value || 3);
+  const chosen = {};
+  const wfy = y => {
+    if (y < first) return null;
+    const lo = `${y - look}-01-01`, hi = `${y - 1}-12-31`;
+    const m = d.map(x => x >= lo && x <= hi);
+    if (m.filter(Boolean).length < 26) return null;
+    const core = R[bench].filter((_, t) => m[t]);
+    const cs = keys.map(k => [k, corr(R[k].filter((_, t) => m[t]), core)]).sort((a, b) => a[1] - b[1]);
+    const sats = cs.slice(0, nSat).map(x => x[0]);
+    const wt = {}; wt[bench] = coreW; sats.forEach(k => wt[k] = (wt[k] || 0) + (1 - coreW) / nSat);
+    chosen[y] = wt; return wt;
+  };
+  const M = navByYear(DR, dd, wfy);
+  if (!M.nav.length) return null;
+  const firstDate = M.dates[0], ii = dd.map((x, i) => i).filter(i => dd[i] >= firstDate);
+  const sub = {}; keys.concat([bench]).forEach(k => sub[k] = ii.map(i => DR[k][i])); const dts = ii.map(i => dd[i]);
+  const O = portfolio(keys, w, sub, dts); const onav = navOf(O.r), wnav = navOf(sub[bench]);
+  return {chosen, coreW, nSat, first, look, dates: M.dates, nav: {makeover: M.nav, original: onav, world: wnav},
+    stats: {makeover: navStats(M.nav, M.dates), original: navStats(onav, dts), world: navStats(wnav, dts)},
+    cal: {makeover: calYears(M.nav, M.dates), original: calYears(onav, dts), world: calYears(wnav, dts)}};
 }
 
 // ---------------------------------------------------------------- render
@@ -401,8 +522,8 @@ function render() {
   $("kpis").innerHTML = [["Portfolio CAGR", pct(rows.PORTFOLIO.cagr)], [label(b) + " CAGR", pct(rows[b].cagr)], ["Portfolio worst fall", pct(rows.PORTFOLIO.maxdd, 0)],
     [label(b) + " worst fall", pct(rows[b].maxdd, 0)], ["Correlation with " + label(b), num(rows.PORTFOLIO.corr)], ["Independent bets (90%)", S.pca.n90 + " of " + S.keys.length]]
     .map(([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
-  Plotly.newPlot("growth", [{x: S.d, y: rows.PORTFOLIO.nav.map(v => v*100), name: "Your portfolio", line: {color: "#e30613", width: 2.5}},
-    {x: S.d, y: rows[b].nav.map(v => v*100), name: label(b), line: {color: "#5f5f5f", dash: "dash"}}],
+  Plotly.newPlot("growth", [{x: S.dd, y: rows.PORTFOLIO.nav.map(v => v*100), name: "Your portfolio", line: {color: "#e30613", width: 2.5}},
+    {x: S.dd, y: rows[b].nav.map(v => v*100), name: label(b), line: {color: "#5f5f5f", dash: "dash"}}],
     {...LAY, margin: {l: 50, r: 20, t: 30, b: 40}, title: {text: "Growth of 100 (EUR)", font: {size: 14}}, legend: {orientation: "h"}}, {displayModeBar: false, responsive: true});
   const all = S.keys.concat(["PORTFOLIO", b]);
   $("summaryTable").innerHTML = `<table><tr><th>Fund</th><th>Weight</th><th>CAGR</th><th>Volatility</th><th>Worst fall</th><th>Correlation</th><th>Tracking error</th><th>Beta</th></tr>` +
@@ -436,7 +557,31 @@ function render() {
   heat("yrContrib", S.keys.map(k => yl.map(Y => S.yc.ret[Y] ? S.yc.ret[Y][k] : null)), yl, fl, "Contribution to the portfolio's return (points)", {fmt: v => pct(v, 1), zmin: -0.04, zmax: 0.04});
   heat("yrRisk", S.keys.map(k => yl.map(Y => S.yc.risk[Y] ? S.yc.risk[Y][k] : null)), yl, fl, "Share of the portfolio's risk (%)", {fmt: v => pct(v, 0), cs: "Blues", zmid: undefined, zmin: 0, zmax: 0.25});
   heat("yrSpread", S.keys.map(k => yl.map(Y => S.spread[k][Y] ?? null)), yl, fl, "Return minus benchmark, per year (full years of data)", {fmt: v => pct(v, 0), zmin: -0.3, zmax: 0.3});
-  renderCosts(); renderChecks(); card();
+  renderMakeover(); renderCosts(); renderChecks(); card();
+}
+function renderMakeover() {
+  const S = RES, M = S.mk, b = S.bench;
+  if (!M) { $("mkKpis").innerHTML = '<span class="note">Not enough history before the first year to choose satellites.</span>'; return; }
+  $("mkRule").innerHTML = `Rule: each January from ${M.first}, put <b>${pct(M.coreW, 0)}</b> in ${label(b)} (a cheap index fund) and split the other <b>${pct(1 - M.coreW, 0)}</b> equally among the
+    <b>${M.nSat}</b> funds of your portfolio that moved LEAST like ${label(b)} over the previous <b>${M.look}</b> years (correlation of weekly returns, past data only).
+    Hold for the year (weights drift), then decide again. Nothing else; no future data.`;
+  const st = M.stats;
+  $("mkKpis").innerHTML = [["Makeover: return a year", pct(st.makeover.cagr)], ["Your portfolio", pct(st.original.cagr)], [label(b), pct(st.world.cagr)],
+    ["Makeover worst fall", pct(st.makeover.maxdd, 0)], ["Your portfolio worst fall", pct(st.original.maxdd, 0)], [label(b) + " worst fall", pct(st.world.maxdd, 0)]]
+    .map(([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  Plotly.newPlot("mkGrowth", [{x: M.dates, y: M.nav.makeover.map(v => v*100), name: "Makeover", line: {color: "#e30613", width: 2.5}},
+    {x: M.dates, y: M.nav.original.map(v => v*100), name: "Your portfolio", line: {color: "#141313"}},
+    {x: M.dates, y: M.nav.world.map(v => v*100), name: label(b), line: {color: "#5f5f5f", dash: "dash"}}],
+    {...LAY, margin: {l: 50, r: 20, t: 30, b: 40}, title: {text: `Growth of 100 from ${M.dates[0]} (EUR)`, font: {size: 14}}, legend: {orientation: "h"}}, {displayModeBar: false, responsive: true});
+  const rowsT = [["Makeover", st.makeover], ["Your portfolio", st.original], [label(b), st.world]];
+  $("mkTable").innerHTML = `<table><tr><th></th><th>Return a year</th><th>Volatility</th><th>Worst fall</th><th>Return ÷ volatility</th></tr>` +
+    rowsT.map(([n, x]) => `<tr><td>${n}</td><td>${pct(x.cagr)}</td><td>${pct(x.vol)}</td><td>${pct(x.maxdd, 0)}</td><td>${num(x.rpr)}</td></tr>`).join("") + "</table>";
+  $("mkChosen").innerHTML = `<table><tr><th>Year</th><th>Chosen in January (with the previous ${M.look} years only)</th></tr>` +
+    Object.entries(M.chosen).map(([y, wt]) => `<tr><td>${y}</td><td style="text-align:left">${Object.entries(wt).map(([k, v]) => `${label(k)} ${pct(v, 0)}`).join(" · ")}</td></tr>`).join("") + "</table>";
+  const ys = Object.keys(M.cal.makeover);
+  $("mkCal").innerHTML = `<table><tr><th>Calendar year</th>${ys.map(y => `<th>${y}${y === M.dates[M.dates.length-1].slice(0, 4) ? "*" : ""}</th>`).join("")}</tr>` +
+    [["Makeover", M.cal.makeover], ["Your portfolio", M.cal.original], [label(b), M.cal.world]].map(([n, c]) => `<tr><td>${n}</td>${ys.map(y => `<td>${pct(c[y])}</td>`).join("")}</tr>`).join("") +
+    `</table><p class="note">* year to date (${M.dates[M.dates.length-1]}).</p>`;
 }
 function drawYears(k) {
   const S = RES, yrs = Object.keys(S.drv[k].years);
@@ -472,7 +617,10 @@ function renderChecks() {
     light(ov, "4 · Do my funds own the same stocks?", ov === "x" ? "Compare the top-10 holdings in each factsheet and set the box above." : {g: "Little overlap.", a: "Some overlap: you are paying twice for some names.", r: "Heavy overlap: several funds hold the same stocks."}[ov]) +
     light(c5, "5 · How many real bets?", `${S.pca.n90} independent components explain 90% of the moves of your ${n} funds (effective bets ${num(S.pca.enb, 1)}; the first one alone ${pct(S.pca.ex[0], 0)}).`) +
     light(c6, "6 · Am I chasing last year's winner?", `Rank correlation between performance before and after ${S.split}: ${num(rho)} (1 = same order, 0 = no link, negative = reversed).`) +
-    light(c7, "7 · What drives it, year by year?", `Portfolio correlation with the benchmark ${num(pc)}; drivers beyond the market with |t| ≥ 2 over the whole period: ${sig.join(", ") || "none"}. See the year-by-year tabs for who added return and who added risk.`);
+    light(c7, "7 · What drives it, year by year?", `Portfolio correlation with the benchmark ${num(pc)}; drivers beyond the market with |t| ≥ 2 over the whole period: ${sig.join(", ") || "none"}. See the year-by-year tabs for who added return and who added risk.`) +
+    (S.mk ? light(S.mk.stats.makeover.rpr > S.mk.stats.original.rpr ? "g" : "a", "What to do · the makeover",
+      `${pct(S.mk.coreW, 0)} in ${label(S.bench)} + ${S.mk.nSat} satellites chosen each January with past data only: since ${S.mk.dates[0]} ${pct(S.mk.stats.makeover.cagr)} a year (worst fall ${pct(S.mk.stats.makeover.maxdd, 0)})
+       vs your portfolio ${pct(S.mk.stats.original.cagr)} (${pct(S.mk.stats.original.maxdd, 0)}) and ${label(S.bench)} ${pct(S.mk.stats.world.cagr)} (${pct(S.mk.stats.world.maxdd, 0)}). See the Makeover tab.`) : "");
 }
 $("recheck").addEventListener("click", () => { renderChecks(); card(); });
 function card() {
@@ -487,6 +635,10 @@ function card() {
       portfolio_cagr: +S.rows.PORTFOLIO.cagr.toFixed(4), benchmark_cagr: +S.rows[S.bench].cagr.toFixed(4), portfolio_worst_fall: +S.rows.PORTFOLIO.maxdd.toFixed(4),
       drivers_that_matter: full ? DRIVERS.filter((_, j) => Math.abs(full.t[j]) >= 2).map((dname, j) => dname) : [], years_reviewed: S.years},
     core_satellite: {core_pct: +$("core").value, satellites: $("sats").value},
+    makeover: S.mk ? {rule: `Each January from ${S.mk.first}: ${Math.round(S.mk.coreW*100)}% in ${label(S.bench)}; the rest split equally among the ${S.mk.nSat} funds least correlated with it over the previous ${S.mk.look} years (weekly returns, past data only).`,
+      core: label(S.bench), core_weight: S.mk.coreW, n_satellites: S.mk.nSat, lookback_years: S.mk.look,
+      chosen_by_year: Object.fromEntries(Object.entries(S.mk.chosen).map(([y, wt]) => [y, Object.fromEntries(Object.entries(wt).map(([k, v]) => [label(k), +v.toFixed(3)]))])),
+      results_since: S.mk.dates[0], results: Object.fromEntries(Object.entries(S.mk.stats).map(([n, x]) => [n, {cagr: +x.cagr.toFixed(4), vol: +x.vol.toFixed(4), worst_fall: +x.maxdd.toFixed(4)}]))} : null,
     review_triggers: $("triggers").value.split("\n").map(s => s.replace(/^-\s*/, "").trim()).filter(Boolean),
     next_review: $("nextReview").value || null, human_approval_required: true, disclaimer: "Educational, not investment advice."};
   $("cardPreview").textContent = JSON.stringify(c, null, 1); return c;
@@ -494,8 +646,9 @@ function card() {
 $("cardBtn").addEventListener("click", () => { const c = card(); const blob = new Blob([JSON.stringify(c, null, 2)], {type: "application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "portfolio_card.json"; a.click(); });
 $("run").addEventListener("click", run);
+$("mkRun").addEventListener("click", run);
 // tabs
-const TABS = [["t_summary", "Summary"], ["t_corr", "Correlation & bets"], ["t_copy", "Cheap copy"], ["t_drivers", "Macro drivers"], ["t_years", "Year by year"], ["t_checks", "The seven checks"], ["t_card", "Portfolio card"], ["t_how", "How this works"]];
+const TABS = [["t_summary", "Summary"], ["t_corr", "Correlation & bets"], ["t_copy", "Cheap copy"], ["t_drivers", "Macro drivers"], ["t_years", "Year by year"], ["t_make", "Makeover"], ["t_checks", "The seven checks"], ["t_card", "Portfolio card"], ["t_how", "How this works"]];
 $("tabs").innerHTML = TABS.map(([id, l], i) => `<button class="tab ${i === 0 ? "on" : ""}" data-t="${id}">${l}</button>`).join("");
 document.querySelectorAll("button.tab").forEach(btn => btn.addEventListener("click", () => {
   document.querySelectorAll("button.tab").forEach(x => x.classList.remove("on")); btn.classList.add("on");
